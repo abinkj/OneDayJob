@@ -40,6 +40,9 @@ import { JobDetailsSkeleton } from "../../../components/Shimmer/Skeletons";
 import * as Location from "expo-location";
 import CustomButton from "../../../components/CustomButton";
 import RepostJobModal from "../../../components/RepostJobModal";
+import WorkerVerificationFeeModal from "../../../components/WorkerVerificationFeeModal";
+import { completeAadhaarVerification, completeVerificationFee } from "../../../redux/reducers/authReducers";
+import { getAadhaarStatus } from "../../../services/api/aadhaarApi";
 import { CustomAlertManager } from "../../../components/CustomAlert/AlertProvider";
 import {
   defaultJobCategories,
@@ -86,6 +89,7 @@ const JobDetails = () => {
 
   const [arrivalLoading, setArrivalLoading] = useState(false);
   const [showRepostModal, setShowRepostModal] = useState(false);
+  const [showVerificationFeeModal, setShowVerificationFeeModal] = useState(false);
   const [currentLocationAddress, setCurrentLocationAddress] = useState<string>(
     "Getting location..."
   );
@@ -424,20 +428,71 @@ const JobDetails = () => {
   };
 
   const handleApply = async () => {
-    const userAadhaarVerified =
+    let verified = Boolean(
       isAadhaarVerified ||
-      userData?.aadhaarVerification?.isVerified ||
-      kycStatus === "completed";
+        userData?.aadhaarVerification?.isVerified ||
+        kycStatus === "completed"
+    );
+    let feePaid = Boolean(userData?.verificationFeeDetails?.isPaid);
 
-    if (!userAadhaarVerified) {
+    // If Redux doesn't yet show both verified & paid, sync with backend first
+    // so users who already completed verification/payment skip redundant screens
+    if (!verified || !feePaid) {
+      try {
+        const statusRes = await getAadhaarStatus();
+        if (statusRes?.success && statusRes?.data) {
+          if (statusRes.data.isVerified) {
+            verified = true;
+            dispatch(completeAadhaarVerification(statusRes.data));
+          }
+          if (statusRes.data.verificationFee?.isPaid) {
+            feePaid = true;
+            dispatch(
+              completeVerificationFee({
+                isPaid: true,
+                amount: statusRes.data.verificationFee.amount || 50,
+                paidAt: statusRes.data.verificationFee.paidAt,
+              })
+            );
+          }
+        }
+      } catch {
+        // Silent fallback to local Redux state if offline
+      }
+    }
+
+    if (!verified) {
       Toast.show({
         type: "info",
         text1: "Aadhaar Verification Required",
         text2: "Please complete your Aadhaar verification to apply for jobs",
       });
       navigation.navigate("AadhaarVerification", {
-        onSuccess: () => executeApplyJob(),
+        onSuccess: async () => {
+          try {
+            const latest = await getAadhaarStatus();
+            if (latest?.success && latest?.data?.verificationFee?.isPaid) {
+              dispatch(
+                completeVerificationFee({
+                  isPaid: true,
+                  amount: latest.data.verificationFee.amount || 50,
+                  paidAt: latest.data.verificationFee.paidAt,
+                })
+              );
+              await executeApplyJob();
+              return;
+            }
+          } catch {
+            // Fallback to fee modal if status check fails
+          }
+          setShowVerificationFeeModal(true);
+        },
       });
+      return;
+    }
+
+    if (!feePaid) {
+      setShowVerificationFeeModal(true);
       return;
     }
 
@@ -1434,6 +1489,17 @@ const JobDetails = () => {
         onExploreMore={() => {
           setShowAppliedModal(false);
           navigation.goBack();
+        }}
+      />
+
+      {/* Worker Background Verification Fee Modal (₹50) */}
+      <WorkerVerificationFeeModal
+        visible={showVerificationFeeModal}
+        onClose={() => setShowVerificationFeeModal(false)}
+        onSuccess={() => {
+          dispatch(completeVerificationFee({ isPaid: true, amount: 50 }));
+          setShowVerificationFeeModal(false);
+          executeApplyJob();
         }}
       />
     </View>

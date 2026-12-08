@@ -76,6 +76,18 @@ const authSlice = createSlice({
     skipKyc(state) {
       state.kycStatus = "skipped";
     },
+    completeVerificationFee(state, action) {
+      if (state.userData) {
+        state.userData = {
+          ...state.userData,
+          verificationFeeDetails: {
+            isPaid: true,
+            amount: action.payload?.amount || 50,
+            paidAt: action.payload?.paidAt || new Date().toISOString(),
+          },
+        };
+      }
+    },
     setHasSeenOnboarding(state, action) {
       state.hasSeenOnboarding = action.payload;
     },
@@ -106,6 +118,7 @@ export const {
   skipKyc,
   setHasSeenOnboarding,
   completeProfile,
+  completeVerificationFee,
   updateUser,
   setSuspended,
 } = authSlice.actions;

@@ -104,3 +104,47 @@ export const getAadhaarStatus = async () => {
   const res = await api.get("/verification/aadhaar/status");
   return res.data;
 };
+
+// ── Worker Verification Fee (₹50) ────────────────────────────────────────────
+
+export interface CreateVerificationFeeResponse {
+  success: boolean;
+  data: {
+    alreadyPaid: boolean;
+    orderId?: string;
+    paymentSessionId?: string;
+    amount?: number;
+    currency?: string;
+    environment?: string;
+    message?: string;
+  };
+}
+
+export interface VerifyVerificationFeeResponse {
+  success: boolean;
+  data: {
+    isPaid: boolean;
+    message: string;
+    paidAt?: string;
+    orderId?: string;
+    cfPaymentId?: string;
+  };
+}
+
+export const createVerificationFeeOrder = async (
+  returnUrl?: string
+): Promise<CreateVerificationFeeResponse> => {
+  const res = await api.post("/verification/aadhaar/fee/create-order", {
+    returnUrl,
+  });
+  return res.data;
+};
+
+export const verifyVerificationFeePayment = async (
+  orderId: string
+): Promise<VerifyVerificationFeeResponse> => {
+  const res = await api.post("/verification/aadhaar/fee/verify", {
+    orderId,
+  });
+  return res.data;
+};

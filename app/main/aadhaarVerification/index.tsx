@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import {
   View,
   Text,
@@ -16,9 +16,11 @@ import { Colors } from "../../../constants/Colors";
 import {
   initiateDigiLocker,
   fetchDigiLockerResult,
+  getAadhaarStatus,
 } from "../../../services/api/aadhaarApi";
-import { completeAadhaarVerification } from "../../../redux/reducers/authReducers";
+import { completeAadhaarVerification, completeVerificationFee } from "../../../redux/reducers/authReducers";
 import Toast from "react-native-toast-message";
+import WorkerVerificationFeeModal from "../../../components/WorkerVerificationFeeModal";
 
 // The HTTPS redirect URL Cashfree navigates to after DigiLocker consent.
 // Must be https:// — Cashfree rejects custom URI schemes.
@@ -29,6 +31,8 @@ const DIGILOCKER_REDIRECT_URL = `${API_BASE}/verification/aadhaar/digilocker/cal
 
 // The custom scheme openAuthSessionAsync monitors for (must match what the backend 302s to)
 const DIGILOCKER_CALLBACK_SCHEME = 'zoopol://digilocker-callback';
+
+WebBrowser.maybeCompleteAuthSession();
 
 // ─── Screen Component ─────────────────────────────────────────────────────────
 
@@ -54,6 +58,39 @@ const AadhaarVerificationContent = () => {
     effectiveIsAadhaarVerified ? effectiveAadhaarDetails : null
   );
   const [isVerified, setIsVerified] = useState(effectiveIsAadhaarVerified);
+  const [showFeeModal, setShowFeeModal] = useState(false);
+
+  // Sync latest Aadhaar & Fee verification status from backend on mount
+  useEffect(() => {
+    let mounted = true;
+    const syncStatus = async () => {
+      try {
+        const res = await getAadhaarStatus();
+        if (!mounted || !res?.success || !res?.data) return;
+
+        if (res.data.isVerified) {
+          setIsVerified(true);
+          setVerifiedDetails(res.data);
+          dispatch(completeAadhaarVerification(res.data));
+        }
+        if (res.data.verificationFee?.isPaid) {
+          dispatch(
+            completeVerificationFee({
+              isPaid: true,
+              amount: res.data.verificationFee.amount || 50,
+              paidAt: res.data.verificationFee.paidAt,
+            })
+          );
+        }
+      } catch {
+        // Silent fallback to Redux state if offline
+      }
+    };
+    syncStatus();
+    return () => {
+      mounted = false;
+    };
+  }, [dispatch]);
 
   // ── Fetch result from backend after browser closes ──────────────────────────
 
@@ -68,10 +105,19 @@ const AadhaarVerificationContent = () => {
         dispatch(completeAadhaarVerification(details));
         Toast.show({
           type: "success",
-          text1: "Verified Successfully",
-          text2: "Your identity has been verified via DigiLocker!",
+          text1: "Aadhaar Verified",
+          text2: "Your identity has been authenticated via DigiLocker!",
         });
         setLoading(false);
+
+        // Check if user has already paid the ₹50 verification fee
+        const isFeePaid = Boolean(userData?.verificationFeeDetails?.isPaid);
+        if (!isFeePaid) {
+          // Prompt background check processing fee modal
+          setTimeout(() => {
+            setShowFeeModal(true);
+          }, 600);
+        }
       } else if (
         (result.data?.status === "PENDING" || result.data?.status === "INITIATED") &&
         retryCount < 3
@@ -167,6 +213,20 @@ const AadhaarVerificationContent = () => {
   }, [handleFetchResult]);
 
   const handleFinish = () => {
+    const isFeePaid = Boolean(userData?.verificationFeeDetails?.isPaid);
+    if (!isFeePaid) {
+      setShowFeeModal(true);
+      return;
+    }
+    navigation.goBack();
+    if (onVerificationSuccess) {
+      onVerificationSuccess();
+    }
+  };
+
+  const handleFeePaymentSuccess = () => {
+    dispatch(completeVerificationFee({ isPaid: true, amount: 50 }));
+    setShowFeeModal(false);
     navigation.goBack();
     if (onVerificationSuccess) {
       onVerificationSuccess();
@@ -314,6 +374,13 @@ const AadhaarVerificationContent = () => {
           </View>
         )}
       </ScrollView>
+
+      {/* Worker Background Verification Fee Modal (₹50) */}
+      <WorkerVerificationFeeModal
+        visible={showFeeModal}
+        onClose={() => setShowFeeModal(false)}
+        onSuccess={handleFeePaymentSuccess}
+      />
     </SafeAreaView>
   );
 };
