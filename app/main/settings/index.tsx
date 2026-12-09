@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import CustomSwitch from "../../../components/CustomSwich";
 import { Image } from "expo-image";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import * as WebBrowser from "expo-web-browser";
 import { useDispatch, useSelector } from "react-redux";
 // import { Colors } from "../../../constants/Colors";
@@ -24,6 +24,12 @@ import styles from "./styles";
 import strings from "../../../utilities/strings";
 import { useAlert } from "../../../components/CustomAlert/AlertProvider";
 import { RootState } from "../../../redux/store";
+import { getAadhaarStatus } from "../../../services/api/aadhaarApi";
+import {
+  completeAadhaarVerification,
+  completeVerificationFee,
+  completeBackgroundCheck,
+} from "../../../redux/reducers/authReducers";
 
 interface SettingsItemProps {
   icon: string;
@@ -134,11 +140,49 @@ const Settings: React.FC = () => {
     (state: RootState) =>
       Boolean(state.authentication.userData?.aadhaarVerification?.isVerified)
   );
-  console.log("isAadhaarVerified", isAadhaarVerified);
+  const isFeePaid = useSelector(
+    (state: RootState) =>
+      Boolean(state.authentication.userData?.verificationFeeDetails?.isPaid)
+  );
+  const backgroundCheck = useSelector(
+    (state: RootState) => state.authentication.userData?.backgroundCheck
+  );
+  const bgStatus = backgroundCheck?.status || "not_started";
+  const isFullyVerified = isAadhaarVerified && isFeePaid && bgStatus === "approved";
+
   const aadhaarDetails = useSelector(
     (state: RootState) =>
       state.authentication.userData?.aadhaarVerification ||
       (state.authentication as any).aadhaarDetails
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getAadhaarStatus()
+        .then((res) => {
+          if (!active || !res?.success || !res?.data) return;
+          if (res.data.isVerified) {
+            dispatch(completeAadhaarVerification(res.data));
+          }
+          if (res.data.verificationFee?.isPaid) {
+            dispatch(
+              completeVerificationFee({
+                isPaid: true,
+                amount: res.data.verificationFee.amount || 50,
+                paidAt: res.data.verificationFee.paidAt,
+              })
+            );
+          }
+          if (res.data.backgroundCheck) {
+            dispatch(completeBackgroundCheck(res.data.backgroundCheck));
+          }
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }, [dispatch])
   );
 
   // Removed: user, isProfileLoading states — userData from Redux is the source of truth
@@ -328,15 +372,29 @@ const Settings: React.FC = () => {
           />
           <SettingsItem
             icon="shield-checkmark-outline"
-            title="Identity Verification"
+            title="Identity & Background Verification"
             subtitle={
-              isAadhaarVerified
+              isFullyVerified
                 ? `Verified${aadhaarDetails?.maskedAadhaar ? ` • ${aadhaarDetails.maskedAadhaar}` : ""}`
-                : "Verify your Aadhaar via DigiLocker"
+                : bgStatus === "processing"
+                ? "Background check in progress — tap to view"
+                : bgStatus === "rejected"
+                ? "Verification not approved — tap for details"
+                : isAadhaarVerified && isFeePaid
+                ? "Tap to complete court background check"
+                : isAadhaarVerified
+                ? "Aadhaar verified • Tap to complete ₹50 check"
+                : "Verify your Aadhaar & background to apply"
             }
-            onPress={() => navigation.navigate("AadhaarVerification")}
+            onPress={() => {
+              if (isAadhaarVerified && isFeePaid) {
+                navigation.navigate("BackgroundCheck");
+              } else {
+                navigation.navigate("AadhaarVerification");
+              }
+            }}
             rightComponent={
-              isAadhaarVerified ? (
+              isFullyVerified ? (
                 <View
                   style={{
                     backgroundColor: "#DCFCE7",
@@ -353,6 +411,63 @@ const Settings: React.FC = () => {
                     }}
                   >
                     VERIFIED
+                  </Text>
+                </View>
+              ) : bgStatus === "processing" ? (
+                <View
+                  style={{
+                    backgroundColor: "#E0E7FF",
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                    borderRadius: 8,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: "800",
+                      color: "#3730A3",
+                    }}
+                  >
+                    CHECKING
+                  </Text>
+                </View>
+              ) : bgStatus === "rejected" ? (
+                <View
+                  style={{
+                    backgroundColor: "#FEE2E2",
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                    borderRadius: 8,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: "800",
+                      color: "#991B1B",
+                    }}
+                  >
+                    REJECTED
+                  </Text>
+                </View>
+              ) : isAadhaarVerified ? (
+                <View
+                  style={{
+                    backgroundColor: "#FEF3C7",
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                    borderRadius: 8,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: "800",
+                      color: "#92400E",
+                    }}
+                  >
+                    PENDING
                   </Text>
                 </View>
               ) : undefined

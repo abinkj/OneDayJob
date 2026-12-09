@@ -41,7 +41,7 @@ import * as Location from "expo-location";
 import CustomButton from "../../../components/CustomButton";
 import RepostJobModal from "../../../components/RepostJobModal";
 import WorkerVerificationFeeModal from "../../../components/WorkerVerificationFeeModal";
-import { completeAadhaarVerification, completeVerificationFee } from "../../../redux/reducers/authReducers";
+import { completeAadhaarVerification, completeVerificationFee, completeBackgroundCheck } from "../../../redux/reducers/authReducers";
 import { getAadhaarStatus } from "../../../services/api/aadhaarApi";
 import { CustomAlertManager } from "../../../components/CustomAlert/AlertProvider";
 import {
@@ -434,10 +434,10 @@ const JobDetails = () => {
         kycStatus === "completed"
     );
     let feePaid = Boolean(userData?.verificationFeeDetails?.isPaid);
+    let bgStatus: string = userData?.backgroundCheck?.status || "not_started";
 
-    // If Redux doesn't yet show both verified & paid, sync with backend first
-    // so users who already completed verification/payment skip redundant screens
-    if (!verified || !feePaid) {
+    // Sync latest verification, fee, and background check status from backend
+    if (!verified || !feePaid || bgStatus !== "approved") {
       try {
         const statusRes = await getAadhaarStatus();
         if (statusRes?.success && statusRes?.data) {
@@ -455,6 +455,10 @@ const JobDetails = () => {
               })
             );
           }
+          if (statusRes.data.backgroundCheck?.status) {
+            bgStatus = statusRes.data.backgroundCheck.status;
+            dispatch(completeBackgroundCheck(statusRes.data.backgroundCheck));
+          }
         }
       } catch {
         // Silent fallback to local Redux state if offline
@@ -471,16 +475,31 @@ const JobDetails = () => {
         onSuccess: async () => {
           try {
             const latest = await getAadhaarStatus();
-            if (latest?.success && latest?.data?.verificationFee?.isPaid) {
-              dispatch(
-                completeVerificationFee({
-                  isPaid: true,
-                  amount: latest.data.verificationFee.amount || 50,
-                  paidAt: latest.data.verificationFee.paidAt,
-                })
-              );
-              await executeApplyJob();
-              return;
+            if (latest?.success && latest?.data) {
+              const latestFeePaid = Boolean(latest.data.verificationFee?.isPaid);
+              const latestBgStatus = latest.data.backgroundCheck?.status || "not_started";
+              if (latestFeePaid) {
+                dispatch(
+                  completeVerificationFee({
+                    isPaid: true,
+                    amount: latest.data.verificationFee.amount || 50,
+                    paidAt: latest.data.verificationFee.paidAt,
+                  })
+                );
+              }
+              if (latest.data.backgroundCheck) {
+                dispatch(completeBackgroundCheck(latest.data.backgroundCheck));
+              }
+              if (latestFeePaid && latestBgStatus === "approved") {
+                await executeApplyJob();
+                return;
+              }
+              if (latestFeePaid) {
+                navigation.navigate("BackgroundCheck", {
+                  onSuccess: () => executeApplyJob(),
+                });
+                return;
+              }
             }
           } catch {
             // Fallback to fee modal if status check fails
@@ -493,6 +512,13 @@ const JobDetails = () => {
 
     if (!feePaid) {
       setShowVerificationFeeModal(true);
+      return;
+    }
+
+    if (bgStatus !== "approved") {
+      navigation.navigate("BackgroundCheck", {
+        onSuccess: () => executeApplyJob(),
+      });
       return;
     }
 
@@ -1499,7 +1525,13 @@ const JobDetails = () => {
         onSuccess={() => {
           dispatch(completeVerificationFee({ isPaid: true, amount: 50 }));
           setShowVerificationFeeModal(false);
-          executeApplyJob();
+          if (userData?.backgroundCheck?.status === "approved") {
+            executeApplyJob();
+          } else {
+            navigation.navigate("BackgroundCheck", {
+              onSuccess: () => executeApplyJob(),
+            });
+          }
         }}
       />
     </View>

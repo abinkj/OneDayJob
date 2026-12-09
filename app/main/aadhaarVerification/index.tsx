@@ -18,7 +18,7 @@ import {
   fetchDigiLockerResult,
   getAadhaarStatus,
 } from "../../../services/api/aadhaarApi";
-import { completeAadhaarVerification, completeVerificationFee } from "../../../redux/reducers/authReducers";
+import { completeAadhaarVerification, completeVerificationFee, completeBackgroundCheck } from "../../../redux/reducers/authReducers";
 import Toast from "react-native-toast-message";
 import WorkerVerificationFeeModal from "../../../components/WorkerVerificationFeeModal";
 
@@ -81,6 +81,9 @@ const AadhaarVerificationContent = () => {
               paidAt: res.data.verificationFee.paidAt,
             })
           );
+        }
+        if (res.data.backgroundCheck) {
+          dispatch(completeBackgroundCheck(res.data.backgroundCheck));
         }
       } catch {
         // Silent fallback to Redux state if offline
@@ -218,6 +221,13 @@ const AadhaarVerificationContent = () => {
       setShowFeeModal(true);
       return;
     }
+    const bgApproved = userData?.backgroundCheck?.status === "approved";
+    if (!bgApproved) {
+      navigation.replace("BackgroundCheck", {
+        onSuccess: onVerificationSuccess,
+      });
+      return;
+    }
     navigation.goBack();
     if (onVerificationSuccess) {
       onVerificationSuccess();
@@ -227,6 +237,13 @@ const AadhaarVerificationContent = () => {
   const handleFeePaymentSuccess = () => {
     dispatch(completeVerificationFee({ isPaid: true, amount: 50 }));
     setShowFeeModal(false);
+    const bgApproved = userData?.backgroundCheck?.status === "approved";
+    if (!bgApproved) {
+      navigation.replace("BackgroundCheck", {
+        onSuccess: onVerificationSuccess,
+      });
+      return;
+    }
     navigation.goBack();
     if (onVerificationSuccess) {
       onVerificationSuccess();

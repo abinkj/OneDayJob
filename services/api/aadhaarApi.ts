@@ -148,3 +148,34 @@ export const verifyVerificationFeePayment = async (
   });
   return res.data;
 };
+
+// ── eCourtsIndia Background Check ────────────────────────────────────────────
+
+export interface BackgroundCheckStatusData {
+  status: "not_started" | "processing" | "approved" | "rejected" | "failed";
+  code?: string | null;
+  currentStage?: string | null;
+  progress?: { completed: number; total: number } | null;
+  estimatedSeconds?: number;
+  retryAfterSeconds?: number;
+  riskBand?: string | null;
+  riskBand5?: string | null;
+  headline?: string | null;
+  rejectionReason?: string | null;
+  completedAt?: string | null;
+}
+
+export interface BackgroundCheckResponse {
+  success: boolean;
+  data: BackgroundCheckStatusData;
+}
+
+export const initiateBackgroundCheck = async (): Promise<BackgroundCheckResponse> => {
+  const res = await api.post("/verification/aadhaar/background-check/initiate");
+  return res.data;
+};
+
+export const getBackgroundCheckStatus = async (): Promise<BackgroundCheckResponse> => {
+  const res = await api.get("/verification/aadhaar/background-check/status");
+  return res.data;
+};

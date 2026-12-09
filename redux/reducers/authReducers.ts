@@ -88,6 +88,17 @@ const authSlice = createSlice({
         };
       }
     },
+    completeBackgroundCheck(state, action) {
+      if (state.userData) {
+        state.userData = {
+          ...state.userData,
+          backgroundCheck: {
+            ...(state.userData.backgroundCheck || {}),
+            ...action.payload,
+          },
+        };
+      }
+    },
     setHasSeenOnboarding(state, action) {
       state.hasSeenOnboarding = action.payload;
     },
@@ -119,6 +130,7 @@ export const {
   setHasSeenOnboarding,
   completeProfile,
   completeVerificationFee,
+  completeBackgroundCheck,
   updateUser,
   setSuspended,
 } = authSlice.actions;

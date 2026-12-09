@@ -41,6 +41,7 @@ export const WorkerVerificationFeeModal: React.FC<WorkerVerificationFeeModalProp
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [loading, setLoading] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const [paymentSucceeded, setPaymentSucceeded] = useState(false);
 
   const handlePayFee = async () => {
     try {
@@ -90,10 +91,10 @@ export const WorkerVerificationFeeModal: React.FC<WorkerVerificationFeeModalProp
       if (verifyRes.success && verifyRes.data.isPaid) {
         Toast.show({
           type: "success",
-          text1: "Payment Complete",
-          text2: "Verification fee received! You can now apply for jobs.",
+          text1: "Payment Successful",
+          text2: "₹50 verification fee received!",
         });
-        onSuccess();
+        setPaymentSucceeded(true);
       } else if (result.type === "cancel") {
         Toast.show({
           type: "info",
@@ -146,6 +147,45 @@ export const WorkerVerificationFeeModal: React.FC<WorkerVerificationFeeModalProp
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
+            {paymentSucceeded ? (
+              <>
+                <View style={[styles.iconCircle, styles.successIconCircle]}>
+                  <Ionicons name="checkmark-circle" size={44} color="#10B981" />
+                </View>
+
+                <Text style={styles.title}>Payment Successful!</Text>
+                <Text style={styles.subtitle}>
+                  Your one-time ₹50 verification fee has been received. Next, we will run an automated court & criminal background check using your verified Aadhaar details.
+                </Text>
+
+                <View style={styles.priceCard}>
+                  <View style={styles.priceRow}>
+                    <View>
+                      <Text style={styles.priceLabel}>Status</Text>
+                      <Text style={styles.priceSub}>One-time platform fee</Text>
+                    </View>
+                    <View style={[styles.priceTag, { backgroundColor: "#10B981" }]}>
+                      <Text style={[styles.priceAmount, { fontSize: 15 }]}>PAID ₹50</Text>
+                    </View>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.payButton}
+                  onPress={() => {
+                    setPaymentSucceeded(false);
+                    onSuccess();
+                  }}
+                  activeOpacity={0.85}
+                >
+                  <View style={styles.payButtonContent}>
+                    <Ionicons name="shield-checkmark-outline" size={20} color="#FFFFFF" />
+                    <Text style={styles.payButtonText}>Start Background Check</Text>
+                  </View>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
             {/* Shield Icon Badge */}
             <View style={styles.iconCircle}>
               <Ionicons name="shield-checkmark" size={38} color={colors.primary || "#4F46E5"} />
@@ -243,6 +283,8 @@ export const WorkerVerificationFeeModal: React.FC<WorkerVerificationFeeModalProp
             >
               <Text style={styles.cancelButtonText}>I'll do this later</Text>
             </TouchableOpacity>
+              </>
+            )}
           </ScrollView>
         </View>
       </View>
@@ -307,6 +349,10 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       marginTop: 4,
       borderWidth: 2,
       borderColor: isDark ? "rgba(129, 140, 248, 0.35)" : "#E0E7FF",
+    },
+    successIconCircle: {
+      backgroundColor: isDark ? "rgba(16, 185, 129, 0.18)" : "#ECFDF5",
+      borderColor: isDark ? "rgba(52, 211, 153, 0.4)" : "#A7F3D0",
     },
     title: {
       fontSize: 20,
