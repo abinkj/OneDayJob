@@ -169,7 +169,7 @@ const Settings: React.FC = () => {
             dispatch(
               completeVerificationFee({
                 isPaid: true,
-                amount: res.data.verificationFee.amount || 50,
+                amount: res.data.verificationFee.amount || 60,
                 paidAt: res.data.verificationFee.paidAt,
               })
             );
@@ -383,7 +383,7 @@ const Settings: React.FC = () => {
                 : isAadhaarVerified && isFeePaid
                 ? "Tap to complete court background check"
                 : isAadhaarVerified
-                ? "Aadhaar verified • Tap to complete ₹50 check"
+                ? "Aadhaar verified • Tap to complete ₹60 check"
                 : "Verify your Aadhaar & background to apply"
             }
             onPress={() => {

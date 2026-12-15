@@ -450,7 +450,7 @@ const JobDetails = () => {
             dispatch(
               completeVerificationFee({
                 isPaid: true,
-                amount: statusRes.data.verificationFee.amount || 50,
+                amount: statusRes.data.verificationFee.amount || 60,
                 paidAt: statusRes.data.verificationFee.paidAt,
               })
             );
@@ -482,7 +482,7 @@ const JobDetails = () => {
                 dispatch(
                   completeVerificationFee({
                     isPaid: true,
-                    amount: latest.data.verificationFee.amount || 50,
+                    amount: latest.data.verificationFee.amount || 60,
                     paidAt: latest.data.verificationFee.paidAt,
                   })
                 );
@@ -1518,12 +1518,12 @@ const JobDetails = () => {
         }}
       />
 
-      {/* Worker Background Verification Fee Modal (₹50) */}
+      {/* Worker Background Verification Fee Modal (₹60) */}
       <WorkerVerificationFeeModal
         visible={showVerificationFeeModal}
         onClose={() => setShowVerificationFeeModal(false)}
         onSuccess={() => {
-          dispatch(completeVerificationFee({ isPaid: true, amount: 50 }));
+          dispatch(completeVerificationFee({ isPaid: true, amount: 60 }));
           setShowVerificationFeeModal(false);
           if (userData?.backgroundCheck?.status === "approved") {
             executeApplyJob();

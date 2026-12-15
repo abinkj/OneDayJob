@@ -82,7 +82,7 @@ const authSlice = createSlice({
           ...state.userData,
           verificationFeeDetails: {
             isPaid: true,
-            amount: action.payload?.amount || 50,
+            amount: action.payload?.amount || 60,
             paidAt: action.payload?.paidAt || new Date().toISOString(),
           },
         };

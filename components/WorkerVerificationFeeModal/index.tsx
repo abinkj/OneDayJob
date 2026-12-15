@@ -92,7 +92,7 @@ export const WorkerVerificationFeeModal: React.FC<WorkerVerificationFeeModalProp
         Toast.show({
           type: "success",
           text1: "Payment Successful",
-          text2: "₹50 verification fee received!",
+          text2: "₹60 verification fee received!",
         });
         setPaymentSucceeded(true);
       } else if (result.type === "cancel") {
@@ -155,7 +155,7 @@ export const WorkerVerificationFeeModal: React.FC<WorkerVerificationFeeModalProp
 
                 <Text style={styles.title}>Payment Successful!</Text>
                 <Text style={styles.subtitle}>
-                  Your one-time ₹50 verification fee has been received. Next, we will run an automated court & criminal background check using your verified Aadhaar details.
+                  Your one-time ₹60 verification fee has been received. Next, we will run an automated court & criminal background check using your verified Aadhaar details.
                 </Text>
 
                 <View style={styles.priceCard}>
@@ -165,7 +165,7 @@ export const WorkerVerificationFeeModal: React.FC<WorkerVerificationFeeModalProp
                       <Text style={styles.priceSub}>One-time platform fee</Text>
                     </View>
                     <View style={[styles.priceTag, { backgroundColor: "#10B981" }]}>
-                      <Text style={[styles.priceAmount, { fontSize: 15 }]}>PAID ₹50</Text>
+                      <Text style={[styles.priceAmount, { fontSize: 15 }]}>PAID ₹60</Text>
                     </View>
                   </View>
                 </View>
@@ -207,7 +207,7 @@ export const WorkerVerificationFeeModal: React.FC<WorkerVerificationFeeModalProp
                   <Text style={styles.priceSub}>Lifetime worker access</Text>
                 </View>
                 <View style={styles.priceTag}>
-                  <Text style={styles.priceAmount}>₹50</Text>
+                  <Text style={styles.priceAmount}>₹60</Text>
                 </View>
               </View>
             </View>
@@ -271,7 +271,7 @@ export const WorkerVerificationFeeModal: React.FC<WorkerVerificationFeeModalProp
               ) : (
                 <View style={styles.payButtonContent}>
                   <Ionicons name="card-outline" size={20} color="#FFFFFF" />
-                  <Text style={styles.payButtonText}>Pay ₹50 & Complete Verification</Text>
+                  <Text style={styles.payButtonText}>Pay ₹60 & Complete Verification</Text>
                 </View>
               )}
             </TouchableOpacity>

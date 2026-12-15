@@ -236,7 +236,7 @@ export const BackgroundCheckScreen = () => {
 
             <Text style={styles.title}>Verification Cleared!</Text>
             <Text style={styles.subtitle}>
-              Your DigiLocker identity, ₹50 processing fee, and court background check are all verified. You are now approved to apply for jobs across Zoopol!
+              Your DigiLocker identity, ₹60 processing fee, and court background check are all verified. You are now approved to apply for jobs across Zoopol!
             </Text>
 
             <View style={styles.statusSummary}>
@@ -246,7 +246,7 @@ export const BackgroundCheckScreen = () => {
               </View>
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryLabel}>Processing Fee</Text>
-                <Text style={styles.summaryValueGreen}>PAID (₹50)</Text>
+                <Text style={styles.summaryValueGreen}>PAID (₹60)</Text>
               </View>
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryLabel}>Court Background Check</Text>

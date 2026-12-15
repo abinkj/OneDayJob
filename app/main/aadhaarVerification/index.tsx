@@ -77,7 +77,7 @@ const AadhaarVerificationContent = () => {
           dispatch(
             completeVerificationFee({
               isPaid: true,
-              amount: res.data.verificationFee.amount || 50,
+              amount: res.data.verificationFee.amount || 60,
               paidAt: res.data.verificationFee.paidAt,
             })
           );
@@ -113,7 +113,7 @@ const AadhaarVerificationContent = () => {
         });
         setLoading(false);
 
-        // Check if user has already paid the ₹50 verification fee
+        // Check if user has already paid the ₹60 verification fee
         const isFeePaid = Boolean(userData?.verificationFeeDetails?.isPaid);
         if (!isFeePaid) {
           // Prompt background check processing fee modal
@@ -235,7 +235,7 @@ const AadhaarVerificationContent = () => {
   };
 
   const handleFeePaymentSuccess = () => {
-    dispatch(completeVerificationFee({ isPaid: true, amount: 50 }));
+    dispatch(completeVerificationFee({ isPaid: true, amount: 60 }));
     setShowFeeModal(false);
     const bgApproved = userData?.backgroundCheck?.status === "approved";
     if (!bgApproved) {
@@ -392,7 +392,7 @@ const AadhaarVerificationContent = () => {
         )}
       </ScrollView>
 
-      {/* Worker Background Verification Fee Modal (₹50) */}
+      {/* Worker Background Verification Fee Modal (₹60) */}
       <WorkerVerificationFeeModal
         visible={showFeeModal}
         onClose={() => setShowFeeModal(false)}
