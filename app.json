@@ -23,6 +23,7 @@
       "backgroundColor": "#294678"
     },
     "ios": {
+      "buildNumber": "2",
       "supportsTablet": true,
       "bundleIdentifier": "com.zoopol1.app",
       "icon":{

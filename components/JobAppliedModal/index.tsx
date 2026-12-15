@@ -87,7 +87,7 @@ export const JobAppliedModal: React.FC<JobAppliedModalProps> = ({
             </View>
 
             {/* Title */}
-            <Text style={styles.title}>Yei ma bwoii! 🔥</Text>
+            <Text style={styles.title}>Application Submitted!</Text>
             <Text style={styles.subTitle}>You're in the running!</Text>
 
             {/* Job Title if provided */}

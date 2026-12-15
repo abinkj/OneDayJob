@@ -40,6 +40,9 @@ import { JobDetailsSkeleton } from "../../../components/Shimmer/Skeletons";
 import * as Location from "expo-location";
 import CustomButton from "../../../components/CustomButton";
 import RepostJobModal from "../../../components/RepostJobModal";
+import WorkerVerificationFeeModal from "../../../components/WorkerVerificationFeeModal";
+import { completeAadhaarVerification, completeVerificationFee, completeBackgroundCheck } from "../../../redux/reducers/authReducers";
+import { getAadhaarStatus } from "../../../services/api/aadhaarApi";
 import { CustomAlertManager } from "../../../components/CustomAlert/AlertProvider";
 import {
   defaultJobCategories,
@@ -86,6 +89,7 @@ const JobDetails = () => {
 
   const [arrivalLoading, setArrivalLoading] = useState(false);
   const [showRepostModal, setShowRepostModal] = useState(false);
+  const [showVerificationFeeModal, setShowVerificationFeeModal] = useState(false);
   const [currentLocationAddress, setCurrentLocationAddress] = useState<string>(
     "Getting location..."
   );
@@ -424,18 +428,95 @@ const JobDetails = () => {
   };
 
   const handleApply = async () => {
-    const userAadhaarVerified =
+    let verified = Boolean(
       isAadhaarVerified ||
-      userData?.aadhaarVerification?.isVerified ||
-      kycStatus === "completed";
+        userData?.aadhaarVerification?.isVerified ||
+        kycStatus === "completed"
+    );
+    let feePaid = Boolean(userData?.verificationFeeDetails?.isPaid);
+    let bgStatus: string = userData?.backgroundCheck?.status || "not_started";
 
-    if (!userAadhaarVerified) {
+    // Sync latest verification, fee, and background check status from backend
+    if (!verified || !feePaid || bgStatus !== "approved") {
+      try {
+        const statusRes = await getAadhaarStatus();
+        if (statusRes?.success && statusRes?.data) {
+          if (statusRes.data.isVerified) {
+            verified = true;
+            dispatch(completeAadhaarVerification(statusRes.data));
+          }
+          if (statusRes.data.verificationFee?.isPaid) {
+            feePaid = true;
+            dispatch(
+              completeVerificationFee({
+                isPaid: true,
+                amount: statusRes.data.verificationFee.amount || 60,
+                paidAt: statusRes.data.verificationFee.paidAt,
+              })
+            );
+          }
+          if (statusRes.data.backgroundCheck?.status) {
+            bgStatus = statusRes.data.backgroundCheck.status;
+            dispatch(completeBackgroundCheck(statusRes.data.backgroundCheck));
+          }
+        }
+      } catch {
+        // Silent fallback to local Redux state if offline
+      }
+    }
+
+    if (!verified) {
       Toast.show({
         type: "info",
         text1: "Aadhaar Verification Required",
         text2: "Please complete your Aadhaar verification to apply for jobs",
       });
       navigation.navigate("AadhaarVerification", {
+        onSuccess: async () => {
+          try {
+            const latest = await getAadhaarStatus();
+            if (latest?.success && latest?.data) {
+              const latestFeePaid = Boolean(latest.data.verificationFee?.isPaid);
+              const latestBgStatus = latest.data.backgroundCheck?.status || "not_started";
+              if (latestFeePaid) {
+                dispatch(
+                  completeVerificationFee({
+                    isPaid: true,
+                    amount: latest.data.verificationFee.amount || 60,
+                    paidAt: latest.data.verificationFee.paidAt,
+                  })
+                );
+              }
+              if (latest.data.backgroundCheck) {
+                dispatch(completeBackgroundCheck(latest.data.backgroundCheck));
+              }
+              if (latestFeePaid && latestBgStatus === "approved") {
+                await executeApplyJob();
+                return;
+              }
+              if (latestFeePaid) {
+                navigation.navigate("BackgroundCheck", {
+                  onSuccess: () => executeApplyJob(),
+                });
+                return;
+              }
+            }
+          } catch {
+            // Fallback to fee modal if status check fails
+          }
+          setShowVerificationFeeModal(true);
+        },
+      });
+      return;
+    }
+
+    if (!feePaid) {
+      setShowVerificationFeeModal(true);
+      return;
+    }
+
+    if (bgStatus !== "approved") {
+      navigation.navigate("BackgroundCheck", {
         onSuccess: () => executeApplyJob(),
       });
       return;
@@ -1434,6 +1515,23 @@ const JobDetails = () => {
         onExploreMore={() => {
           setShowAppliedModal(false);
           navigation.goBack();
+        }}
+      />
+
+      {/* Worker Background Verification Fee Modal (₹60) */}
+      <WorkerVerificationFeeModal
+        visible={showVerificationFeeModal}
+        onClose={() => setShowVerificationFeeModal(false)}
+        onSuccess={() => {
+          dispatch(completeVerificationFee({ isPaid: true, amount: 60 }));
+          setShowVerificationFeeModal(false);
+          if (userData?.backgroundCheck?.status === "approved") {
+            executeApplyJob();
+          } else {
+            navigation.navigate("BackgroundCheck", {
+              onSuccess: () => executeApplyJob(),
+            });
+          }
         }}
       />
     </View>

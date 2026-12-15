@@ -15,6 +15,7 @@ import Language from "@/main/language";
 import JobPostingHistory from "@/main/jobPostingHistory";
 import TestSocketScreen from "@/main/testSocket";
 import AadhaarVerificationScreen from "@/main/aadhaarVerification";
+import BackgroundCheckScreen from "@/main/backgroundCheck";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
@@ -77,6 +78,14 @@ const MainStack = () => {
       <Stack.Screen
         name="AadhaarVerification"
         component={AadhaarVerificationScreen}
+        options={{
+          presentation: "modal",
+          animation: "slide_from_bottom",
+        }}
+      />
+      <Stack.Screen
+        name="BackgroundCheck"
+        component={BackgroundCheckScreen}
         options={{
           presentation: "modal",
           animation: "slide_from_bottom",
