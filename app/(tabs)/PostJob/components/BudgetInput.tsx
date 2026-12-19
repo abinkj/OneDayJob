@@ -11,7 +11,7 @@ interface BudgetInputProps {
 }
 
 const ONE_DAY_PRESETS = [300, 500, 800, 1000, 1500, 2000];
-const PERMANENT_PRESETS = [5000, 8000, 10000, 12000, 15000, 20000];
+const PERMANENT_PRESETS = [8000, 10000, 12000, 15000, 20000];
 
 const BudgetInput: React.FC<BudgetInputProps> = ({
   budget,

@@ -62,12 +62,12 @@ export const captureProfileSelfie = async ({
       return;
     }
 
-    // 2. Launch front camera directly with square crop
+    // 2. Launch front camera directly with square crop (quality 0.5 keeps avatar crisp & fast to upload)
     const result = await ImagePicker.launchCameraAsync({
       cameraType: ImagePicker.CameraType.front,
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.8,
+      quality: 0.5,
       mediaTypes: ["images"],
     });
 

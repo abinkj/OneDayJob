@@ -18,7 +18,7 @@ import { RootState } from "../../../redux/store";
 import Images from "../../../utilities/images";
 import Toast from "react-native-toast-message";
 import { createStyles } from "./styles";
-import { validateName } from "../../../utilities/formValidation";
+import { validateName, validateEmail } from "../../../utilities/formValidation";
 import { strings } from "../../../utilities/strings";
 import { captureProfileSelfie } from "../../../utilities/profileCamera";
 
@@ -29,6 +29,7 @@ const ProfileCompletion = () => {
 
   const [firstName, setFirstName] = useState(currentUserData?.firstName || "");
   const [lastName, setLastName] = useState(currentUserData?.lastName || "");
+  const [email, setEmail] = useState(currentUserData?.email || "");
   const [profileImage, setProfileImage] = useState<{ uri: string } | null>(
     currentUserData?.profilePictureUrl || currentUserData?.profilePicture
       ? {
@@ -84,6 +85,17 @@ const ProfileCompletion = () => {
         type: "error",
         title: "Error",
         message: lastNameValidation.nameError,
+      });
+      return;
+    }
+
+    // 2.5. Validate Email (Mandatory)
+    const emailValidation = validateEmail(email.trim());
+    if (!emailValidation.status) {
+      showAlert({
+        type: "error",
+        title: "Email Required",
+        message: emailValidation.emailError || "Please enter a valid email address.",
       });
       return;
     }
@@ -149,9 +161,15 @@ const ProfileCompletion = () => {
           } else {
             throw new Error("Failed to upload profile picture");
           }
-        } catch (uploadError) {
+        } catch (uploadError: any) {
+          const detail =
+            uploadError?.response?.data?.message ||
+            uploadError?.message ||
+            "";
           throw new Error(
-            "Failed to upload profile picture. Please try again."
+            detail
+              ? `Failed to upload profile picture: ${detail}`
+              : "Failed to upload profile picture. Please try again."
           );
         }
       } else {
@@ -162,6 +180,7 @@ const ProfileCompletion = () => {
       const response = await updateUserProfile(userId, {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
+        email: email.trim().toLowerCase(),
         profilePicture: profilePictureUrl,
       });
       console.log("updatededded", JSON.stringify(response, null, 2));
@@ -267,6 +286,18 @@ const ProfileCompletion = () => {
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={30}
+        />
+
+        <LabeledInput
+          title="Email Address *"
+          placeholder="Enter your email address"
+          placeholderTextColor={colors.grey}
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={100}
         />
 
         {/* Age 18+ Disclaimer & Confirmation */}
