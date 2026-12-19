@@ -1,5 +1,6 @@
 import React from "react";
 import { View, Text, TextInput, TouchableOpacity } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { ThemeColors } from "../../../../constants/Colors";
 
 interface BudgetInputProps {
@@ -162,6 +163,41 @@ const BudgetInput: React.FC<BudgetInputProps> = ({
               );
             })}
           </View>
+        </View>
+
+        {/* Fair Pay & Dispute Prevention Disclaimer */}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "flex-start",
+            backgroundColor: colors.lightOrange || "rgba(245, 158, 11, 0.1)",
+            borderWidth: 1,
+            borderColor: colors.orange || "#F59E0B",
+            borderRadius: 12,
+            padding: 12,
+            marginTop: 16,
+            gap: 10,
+          }}
+        >
+          <Ionicons
+            name="information-circle-outline"
+            size={20}
+            color={colors.orange || "#D97706"}
+            style={{ marginTop: 1 }}
+          />
+          <Text
+            style={{
+              flex: 1,
+              fontSize: 12.5,
+              lineHeight: 18,
+              color: colors.subGrey || colors.black,
+            }}
+          >
+            <Text style={{ fontWeight: "700", color: colors.black }}>
+              Fair Pay Notice:{" "}
+            </Text>
+            Please ensure the offered pay is fair and reasonable for the expected workload and hours. Clear, fair compensation helps attract reliable workers and prevents payment disputes.
+          </Text>
         </View>
       </View>
     </View>

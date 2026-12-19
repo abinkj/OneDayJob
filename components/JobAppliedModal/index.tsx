@@ -232,7 +232,7 @@ export const JobAppliedModal: React.FC<JobAppliedModalProps> = ({
                     </View>
                   </View>
                   <Text style={styles.timelineDesc}>
-                    You will be alerted instantly when selected!
+                    You will be alerted instantly when selected! Completing jobs reliably boosts your Zoopol profile and improves your chances of getting selected for future jobs.
                   </Text>
                 </View>
               </View>

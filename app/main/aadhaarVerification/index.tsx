@@ -58,6 +58,8 @@ const AadhaarVerificationContent = () => {
     effectiveIsAadhaarVerified ? effectiveAadhaarDetails : null
   );
   const [isVerified, setIsVerified] = useState(effectiveIsAadhaarVerified);
+  const [isFeePaid, setIsFeePaid] = useState(Boolean(userData?.verificationFeeDetails?.isPaid));
+  const [bgStatus, setBgStatus] = useState<string>(userData?.backgroundCheck?.status || "not_started");
   const [showFeeModal, setShowFeeModal] = useState(false);
 
   // Sync latest Aadhaar & Fee verification status from backend on mount
@@ -74,6 +76,7 @@ const AadhaarVerificationContent = () => {
           dispatch(completeAadhaarVerification(res.data));
         }
         if (res.data.verificationFee?.isPaid) {
+          setIsFeePaid(true);
           dispatch(
             completeVerificationFee({
               isPaid: true,
@@ -83,6 +86,7 @@ const AadhaarVerificationContent = () => {
           );
         }
         if (res.data.backgroundCheck) {
+          setBgStatus(res.data.backgroundCheck.status || "not_started");
           dispatch(completeBackgroundCheck(res.data.backgroundCheck));
         }
       } catch {
@@ -216,13 +220,11 @@ const AadhaarVerificationContent = () => {
   }, [handleFetchResult]);
 
   const handleFinish = () => {
-    const isFeePaid = Boolean(userData?.verificationFeeDetails?.isPaid);
     if (!isFeePaid) {
       setShowFeeModal(true);
       return;
     }
-    const bgApproved = userData?.backgroundCheck?.status === "approved";
-    if (!bgApproved) {
+    if (bgStatus !== "approved") {
       navigation.replace("BackgroundCheck", {
         onSuccess: onVerificationSuccess,
       });
@@ -235,10 +237,10 @@ const AadhaarVerificationContent = () => {
   };
 
   const handleFeePaymentSuccess = () => {
+    setIsFeePaid(true);
     dispatch(completeVerificationFee({ isPaid: true, amount: 60 }));
     setShowFeeModal(false);
-    const bgApproved = userData?.backgroundCheck?.status === "approved";
-    if (!bgApproved) {
+    if (bgStatus !== "approved") {
       navigation.replace("BackgroundCheck", {
         onSuccess: onVerificationSuccess,
       });
@@ -386,7 +388,15 @@ const AadhaarVerificationContent = () => {
             </View>
 
             <TouchableOpacity style={styles.primaryButton} onPress={handleFinish}>
-              <Text style={styles.primaryButtonText}>Continue to Apply</Text>
+              <Text style={styles.primaryButtonText}>
+                {!isFeePaid
+                  ? "Pay ₹60 & Complete Verification"
+                  : bgStatus !== "approved"
+                  ? "Continue to Background Check"
+                  : onVerificationSuccess
+                  ? "Continue to Apply"
+                  : "Done"}
+              </Text>
             </TouchableOpacity>
           </View>
         )}

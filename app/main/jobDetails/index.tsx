@@ -415,6 +415,15 @@ const JobDetails = () => {
         navigation.navigate("AadhaarVerification", {
           onSuccess: () => executeApplyJob(),
         });
+      } else if (
+        errorMessage.includes("Verification processing fee") ||
+        errorMessage.includes("verification fee")
+      ) {
+        setShowVerificationFeeModal(true);
+      } else if (errorMessage.includes("Background verification")) {
+        navigation.navigate("BackgroundCheck", {
+          onSuccess: () => executeApplyJob(),
+        });
       } else {
         Toast.show({
           type: "error",
