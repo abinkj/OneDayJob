@@ -205,12 +205,33 @@ const JobDetails = () => {
       }
     };
 
+    const handleJobUpdated = async (data: any) => {
+      if (!data || data.jobId === jobId || data.id === jobId) {
+        try {
+          const response = await getJobPosting(jobId);
+          if (response.data?.success && response.data?.data) {
+            setJob(response.data.data);
+          }
+          if (data?.status === "cancelled") {
+            Toast.show({
+              type: "info",
+              text1: "Job Cancelled",
+              text2: "This job has been cancelled by the employer.",
+            });
+          }
+        } catch {
+          // Ignore refresh failure on socket event
+        }
+      }
+    };
+
     socketService.on("verification-status-updated", handleVerificationStatusUpdated);
     socketService.on("worker-arrival-approved", handleVerificationStatusUpdated);
     socketService.on("arrival-approved", handleVerificationStatusUpdated);
     socketService.on("worker-marked-no-show", handleVerificationStatusUpdated);
     socketService.on("worker-late-arrival-allowed", handleVerificationStatusUpdated);
     socketService.on("session_status_updated", handleVerificationStatusUpdated);
+    socketService.on("job_updated", handleJobUpdated);
 
     return () => {
       socketService.off("verification-status-updated", handleVerificationStatusUpdated);
@@ -219,6 +240,7 @@ const JobDetails = () => {
       socketService.off("worker-marked-no-show", handleVerificationStatusUpdated);
       socketService.off("worker-late-arrival-allowed", handleVerificationStatusUpdated);
       socketService.off("session_status_updated", handleVerificationStatusUpdated);
+      socketService.off("job_updated", handleJobUpdated);
     };
   }, [jobId, isEmployer]);
 

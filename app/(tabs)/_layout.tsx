@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { DeviceEventEmitter } from "react-native";
 import { useNavigation } from "@react-navigation/native";
+import notificationService from "../../services/notificationService";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createMaterialTopTabNavigator } from "@react-navigation/material-top-tabs";
 
@@ -57,13 +58,16 @@ export default function TabLayout() {
     const subscription = DeviceEventEmitter.addListener(
       "navigate_from_notification",
       (data) => {
-        if (data.screen) {
+        if (data?.screen) {
           navigation.navigate(data.screen, data.params);
         }
       }
     );
 
+    notificationService.setNavigationReady(true);
+
     return () => {
+      notificationService.setNavigationReady(false);
       subscription.remove();
     };
   }, [navigation]);

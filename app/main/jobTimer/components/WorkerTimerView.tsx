@@ -6,7 +6,13 @@
  */
 
 import React from "react";
-import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ActivityIndicator,
+  TouchableOpacity,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import TimerDisplay from "./TimerDisplay";
 import SyncIndicator from "./SyncIndicator";
@@ -25,6 +31,8 @@ interface WorkerTimerViewProps {
   onPause: () => void;
   onResume: () => void;
   onComplete: () => void;
+  onMarkArrival?: () => void;
+  arrivalLoading?: boolean;
   colors: any;
   styles: any; // Parent styles
 }
@@ -40,6 +48,8 @@ const WorkerTimerView: React.FC<WorkerTimerViewProps> = ({
   onPause,
   onResume,
   onComplete,
+  onMarkArrival,
+  arrivalLoading = false,
   colors,
   styles,
 }) => {
@@ -54,15 +64,19 @@ const WorkerTimerView: React.FC<WorkerTimerViewProps> = ({
         <View
           style={[
             arrivalStyles.iconContainer,
-            { backgroundColor: "#FEE2E2" },
+            { backgroundColor: (colors.red || "#EF4444") + "18" },
           ]}
         >
-          <Ionicons name="close-circle-outline" size={64} color="#EF4444" />
+          <Ionicons
+            name="close-circle-outline"
+            size={64}
+            color={colors.red || "#EF4444"}
+          />
         </View>
-        <Text style={[arrivalStyles.title, { color: "#EF4444" }]}>
+        <Text style={[arrivalStyles.title, { color: colors.red || "#EF4444" }]}>
           Marked as absent
         </Text>
-        <Text style={arrivalStyles.subtitle}>
+        <Text style={[arrivalStyles.subtitle, { color: colors.grey }]}>
           Contact the employer if you arrived late.
         </Text>
       </View>
@@ -76,15 +90,24 @@ const WorkerTimerView: React.FC<WorkerTimerViewProps> = ({
         <View
           style={[
             arrivalStyles.iconContainer,
-            { backgroundColor: "#ECFDF5" },
+            { backgroundColor: (colors.darkGreen || "#10B981") + "18" },
           ]}
         >
-          <Ionicons name="checkmark-done-circle" size={64} color="#10B981" />
+          <Ionicons
+            name="checkmark-done-circle"
+            size={64}
+            color={colors.darkGreen || "#10B981"}
+          />
         </View>
-        <Text style={[arrivalStyles.title, { color: "#10B981" }]}>
+        <Text
+          style={[
+            arrivalStyles.title,
+            { color: colors.darkGreen || "#10B981" },
+          ]}
+        >
           Work Completed
         </Text>
-        <Text style={arrivalStyles.subtitle}>
+        <Text style={[arrivalStyles.subtitle, { color: colors.grey }]}>
           You have completed your shift for this job.
         </Text>
       </View>
@@ -95,21 +118,65 @@ const WorkerTimerView: React.FC<WorkerTimerViewProps> = ({
   if (arrivalStatus === "pending") {
     return (
       <View style={arrivalStyles.container}>
-        <View style={arrivalStyles.iconContainer}>
-          <Ionicons name="location-outline" size={64} color="#F59E0B" />
+        <View
+          style={[
+            arrivalStyles.iconContainer,
+            { backgroundColor: (colors.orange || "#F59E0B") + "18" },
+          ]}
+        >
+          <Ionicons
+            name="location-outline"
+            size={64}
+            color={colors.orange || "#F59E0B"}
+          />
         </View>
-        <Text style={arrivalStyles.title}>Mark Your Arrival</Text>
-        <Text style={arrivalStyles.subtitle}>
-          Go to the Home screen and tap "I Have Arrived" on your job card when
-          you reach the job site.
+        <Text style={[arrivalStyles.title, { color: colors.black }]}>
+          Mark Your Arrival
         </Text>
-        <View style={arrivalStyles.infoCard}>
+        <Text style={[arrivalStyles.subtitle, { color: colors.grey }]}>
+          Tap "I Have Arrived" below when you reach the job site so your
+          employer can verify your arrival.
+        </Text>
+
+        {onMarkArrival && (
+          <TouchableOpacity
+            style={[
+              arrivalStyles.arriveButton,
+              { backgroundColor: colors.primary },
+              arrivalLoading && { opacity: 0.7 },
+            ]}
+            onPress={onMarkArrival}
+            disabled={arrivalLoading}
+            activeOpacity={0.8}
+          >
+            {arrivalLoading ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <>
+                <Ionicons name="location" size={20} color="#FFFFFF" />
+                <Text style={arrivalStyles.arriveButtonText}>
+                  I Have Arrived
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
+
+        <View
+          style={[
+            arrivalStyles.infoCard,
+            {
+              backgroundColor: colors.white,
+              borderColor: colors.border,
+            },
+          ]}
+        >
           <Ionicons
             name="information-circle-outline"
             size={20}
-            color="#6B7280"
+            color={colors.grey}
           />
-          <Text style={arrivalStyles.infoText}>
+          <Text style={[arrivalStyles.infoText, { color: colors.grey }]}>
             You must be within 500m of the job location to mark arrival.
           </Text>
         </View>
@@ -120,24 +187,49 @@ const WorkerTimerView: React.FC<WorkerTimerViewProps> = ({
   if (arrivalStatus === "arrived" && !canStartWork) {
     return (
       <View style={arrivalStyles.container}>
-        <View style={arrivalStyles.iconContainer}>
-          <ActivityIndicator size={64} color="#10B981" />
+        <View
+          style={[
+            arrivalStyles.iconContainer,
+            { backgroundColor: (colors.darkGreen || "#10B981") + "18" },
+          ]}
+        >
+          <ActivityIndicator
+            size={64}
+            color={colors.darkGreen || "#10B981"}
+          />
         </View>
-        <Text style={[arrivalStyles.title, { color: "#10B981" }]}>
-          Arrival Marked ✅
+        <Text
+          style={[
+            arrivalStyles.title,
+            { color: colors.darkGreen || "#10B981" },
+          ]}
+        >
+          Arrival Marked
         </Text>
-        <Text style={arrivalStyles.subtitle}>
+        <Text style={[arrivalStyles.subtitle, { color: colors.grey }]}>
           Waiting for your employer to approve your arrival. You'll be notified
           once approved.
         </Text>
         <View
           style={[
             arrivalStyles.infoCard,
-            { backgroundColor: "#10B98110", borderColor: "#10B98130" },
+            {
+              backgroundColor: (colors.darkGreen || "#10B981") + "14",
+              borderColor: (colors.darkGreen || "#10B981") + "35",
+            },
           ]}
         >
-          <Ionicons name="time-outline" size={20} color="#10B981" />
-          <Text style={[arrivalStyles.infoText, { color: "#059669" }]}>
+          <Ionicons
+            name="time-outline"
+            size={20}
+            color={colors.darkGreen || "#10B981"}
+          />
+          <Text
+            style={[
+              arrivalStyles.infoText,
+              { color: colors.darkGreen || "#059669" },
+            ]}
+          >
             Your employer has been notified of your arrival. Please wait.
           </Text>
         </View>
@@ -151,7 +243,7 @@ const WorkerTimerView: React.FC<WorkerTimerViewProps> = ({
       {(!sessionStatus || sessionStatus === "not_started") && (
         <View
           style={{
-            backgroundColor: "#ECFDF5",
+            backgroundColor: (colors.darkGreen || "#10B981") + "18",
             borderRadius: 12,
             padding: 12,
             marginHorizontal: 20,
@@ -159,22 +251,33 @@ const WorkerTimerView: React.FC<WorkerTimerViewProps> = ({
             flexDirection: "row",
             alignItems: "center",
             borderWidth: 1,
-            borderColor: "#A7F3D0",
+            borderColor: (colors.darkGreen || "#10B981") + "40",
           }}
         >
           <Ionicons
             name="checkmark-circle"
             size={20}
-            color="#059669"
+            color={colors.darkGreen || "#059669"}
             style={{ marginRight: 8 }}
           />
           <View style={{ flex: 1 }}>
             <Text
-              style={{ fontSize: 14, fontWeight: "700", color: "#065F46" }}
+              style={{
+                fontSize: 14,
+                fontWeight: "700",
+                color: colors.darkGreen || "#065F46",
+              }}
             >
               Verified / Ready to start
             </Text>
-            <Text style={{ fontSize: 12, color: "#047857", marginTop: 2 }}>
+            <Text
+              style={{
+                fontSize: 12,
+                color: colors.black,
+                opacity: 0.8,
+                marginTop: 2,
+              }}
+            >
               Tap "Start Work" below when you begin your shift.
             </Text>
           </View>
@@ -225,7 +328,7 @@ const WorkerTimerView: React.FC<WorkerTimerViewProps> = ({
         <View style={styles.instructionsCard}>
           <Text style={styles.instructionsTitle}>How it works</Text>
           <Text style={styles.instructionsText}>
-            • Step 1: Mark your arrival on the Home screen
+            • Step 1: Mark your arrival when at the job site
           </Text>
           <Text style={styles.instructionsText}>
             • Step 2: Wait for employer verification
@@ -249,7 +352,6 @@ const arrivalStyles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 60,
-    backgroundColor: "#F3F4F6",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 24,
@@ -257,31 +359,42 @@ const arrivalStyles = StyleSheet.create({
   title: {
     fontSize: 22,
     fontWeight: "700",
-    color: "#111827",
     marginBottom: 12,
     textAlign: "center",
   },
   subtitle: {
     fontSize: 15,
-    color: "#6B7280",
     textAlign: "center",
     lineHeight: 22,
     marginBottom: 24,
     paddingHorizontal: 16,
   },
+  arriveButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 14,
+    paddingHorizontal: 28,
+    borderRadius: 12,
+    marginBottom: 20,
+    gap: 8,
+    minWidth: 200,
+  },
+  arriveButtonText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "700",
+  },
   infoCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F9FAFB",
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
     marginTop: 8,
   },
   infoText: {
     fontSize: 13,
-    color: "#6B7280",
     marginLeft: 10,
     flex: 1,
     lineHeight: 18,

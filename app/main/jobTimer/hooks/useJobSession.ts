@@ -123,23 +123,33 @@ export const useJobSession = (jobId: string): UseJobSessionReturn => {
           setSession(sessionData);
           setLastSyncTime(Date.now());
 
-          // If session is active, ensure notification is running (useful on app restart)
+          // If session or job is terminal, clear active job and stop timer notification
           const sStatus = sessionData?.session?.status;
+          const aStatus = (sessionData?.session as any)?.arrivalStatus;
           const jStatus = sessionData?.job?.jobStatus;
+          const canStartWork = (sessionData?.session as any)?.canStartWork;
 
           if (
             sStatus === "completed" ||
             sStatus === "no_show" ||
-            jStatus === "completed"
+            aStatus === "no_show" ||
+            jStatus === "completed" ||
+            jStatus === "cancelled"
           ) {
             console.log(
-              "[useJobSession] Session or job is completed/no-show on load. Clearing active job."
+              "[useJobSession] Session or job is terminal on load. Clearing active job."
             );
             dispatch(clearActiveJob());
             if (sessionData?.job?.name) {
               timerNotificationService.stopNotification(sessionData.job.name);
             }
-          } else if (sStatus === "active" || sStatus === "paused") {
+          } else if (
+            sStatus === "active" ||
+            sStatus === "paused" ||
+            aStatus === "arrived" ||
+            aStatus === "verified" ||
+            canStartWork
+          ) {
             if (
               sStatus === "active" &&
               sessionData?.job?.name
@@ -149,7 +159,7 @@ export const useJobSession = (jobId: string): UseJobSessionReturn => {
               );
             }
 
-            // Sync to Redux to ensure mainStack and other components know we have an active job
+            // Sync to Redux so mainStack and other components know we have an active/waiting job
             dispatch(
               setActiveJob({
                 activeJobId: jobId,
@@ -162,7 +172,7 @@ export const useJobSession = (jobId: string): UseJobSessionReturn => {
               })
             );
           } else {
-            // not_started: not active yet!
+            // pending arrival and not started yet
             dispatch(clearActiveJob());
           }
         }

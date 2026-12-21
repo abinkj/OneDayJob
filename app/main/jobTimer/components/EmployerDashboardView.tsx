@@ -25,6 +25,8 @@ interface EmployerDashboardViewProps {
   onInitiateJob: () => void;
   onRateWorker: (worker: any) => void;
   onMarkNoShow?: (worker: any) => void;
+  onApproveArrival?: (worker: any) => void;
+  approvingWorkerId?: string | null;
   colors: any;
   styles: any; // Parent styles
 }
@@ -36,6 +38,8 @@ const EmployerDashboardView: React.FC<EmployerDashboardViewProps> = ({
   onInitiateJob,
   onRateWorker,
   onMarkNoShow,
+  onApproveArrival,
+  approvingWorkerId,
   colors,
   styles,
 }) => {
@@ -67,7 +71,7 @@ const EmployerDashboardView: React.FC<EmployerDashboardViewProps> = ({
         <View
           style={[
             localStyles.refreshIndicator,
-            { backgroundColor: colors.cardBackground },
+            { backgroundColor: colors.white },
           ]}
         >
           <Ionicons name="sync-outline" size={14} color={colors.grey} />
@@ -156,6 +160,8 @@ const EmployerDashboardView: React.FC<EmployerDashboardViewProps> = ({
                 worker={item}
                 onRate={onRateWorker}
                 onMarkNoShow={onMarkNoShow}
+                onApproveArrival={onApproveArrival}
+                approvingWorkerId={approvingWorkerId}
                 colors={colors}
               />
             )}
@@ -176,7 +182,7 @@ const EmployerDashboardView: React.FC<EmployerDashboardViewProps> = ({
               • No manual initiation required! Wait for workers to mark arrival.
             </Text>
             <Text style={styles.instructionsText}>
-              • Once they arrive, verify them on the "Verify" tab of this job.
+              • Once workers arrive, tap Approve Arrival on their card below.
             </Text>
             <Text style={styles.instructionsText}>
               • After verification, workers can start their timers immediately.

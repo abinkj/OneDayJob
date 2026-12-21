@@ -6,8 +6,9 @@
  */
 
 import React, { useState, useMemo, useEffect, useCallback } from "react";
-import { View, Text, ScrollView, RefreshControl, Alert } from "react-native";
+import { View, Text, ScrollView, RefreshControl } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
+import * as Location from "expo-location";
 import { Header } from "../../../components/header";
 import { JobDetailsSkeleton } from "../../../components/Shimmer/Skeletons";
 import { useTheme } from "../../../contexts/ThemeContext";
@@ -15,7 +16,12 @@ import { useAlert } from "../../../components/CustomAlert/AlertProvider";
 import Toast from "react-native-toast-message";
 import { createStyles } from "./styles";
 import RatingModal from "../../../components/RatingModal";
-import { markWorkerNoShow } from "../../../services/api";
+import {
+  markWorkerNoShow,
+  markArrival,
+  approveWorkerArrival,
+} from "../../../services/api";
+import { resetActiveJobThrottle } from "../../../hooks/useActiveJob";
 
 // Custom hooks
 import { useServerTimer } from "./hooks/useServerTimer";
@@ -107,6 +113,7 @@ const JobTimerScreen = () => {
     if (isEmployer || loading) return;
 
     const sStatus = workerSession.session?.session?.status;
+    const aStatus = (workerSession.session?.session as any)?.arrivalStatus;
     const jStatus = (workerSession.session?.job as any)?.jobStatus;
     const forbidden = workerSession.forbiddenMessage || "";
     const isUnassigned =
@@ -116,17 +123,32 @@ const JobTimerScreen = () => {
     if (
       sStatus === "completed" ||
       (sStatus as any) === "no_show" ||
+      aStatus === "no_show" ||
       jStatus === "completed" ||
+      jStatus === "cancelled" ||
       isUnassigned
     ) {
       console.log(
-        "🧹 [JobTimerScreen] Job is finished or unassigned. Dismissing screen.",
-        { sStatus, jStatus, forbidden }
+        "🧹 [JobTimerScreen] Job is finished, cancelled, or unassigned. Dismissing screen.",
+        { sStatus, aStatus, jStatus, forbidden }
       );
 
+      resetActiveJobThrottle();
       dispatch(clearActiveJob());
 
-      if (sStatus === "completed" || jStatus === "completed") {
+      if (jStatus === "cancelled") {
+        Toast.show({
+          type: "info",
+          text1: "Job Cancelled",
+          text2: "This job has been cancelled.",
+        });
+      } else if ((sStatus as any) === "no_show" || aStatus === "no_show") {
+        Toast.show({
+          type: "info",
+          text1: "Marked Absent",
+          text2: "You were marked as absent for this job.",
+        });
+      } else if (sStatus === "completed" || jStatus === "completed") {
         Toast.show({
           type: "success",
           text1: "Job Completed",
@@ -182,15 +204,20 @@ const JobTimerScreen = () => {
         comment
       );
       setIsRatingModalVisible(false);
-      dispatch(clearActiveJob());
+      resetActiveJobThrottle();
+      await employerDashboard.refresh();
 
-      // If all workers are now rated, toast and smoothly navigate back to Home
+      // Only clear activeJob and navigate home once all completed workers are rated
       const workers = employerDashboard.dashboard?.summary?.workers || [];
       const remainingUnrated = workers.filter(
-        (w: any) => w.id !== selectedWorkerForRating.id && !w.hasRated
+        (w: any) =>
+          w.id !== selectedWorkerForRating.id &&
+          w.status === "completed" &&
+          !w.hasRated
       );
 
       if (remainingUnrated.length === 0) {
+        dispatch(clearActiveJob());
         Toast.show({
           type: "success",
           text1: "Rating Submitted",
@@ -202,19 +229,119 @@ const JobTimerScreen = () => {
             routes: [{ name: "MainHome" as never }],
           });
         }, 1200);
+      } else {
+        Toast.show({
+          type: "success",
+          text1: "Rating Submitted",
+          text2: `${remainingUnrated.length} worker(s) still awaiting rating.`,
+        });
       }
     } catch (error) {
       // Error handled in hook
     }
   };
 
+  const [arrivalLoading, setArrivalLoading] = useState(false);
+  const [approvingWorkerId, setApprovingWorkerId] = useState<string | null>(
+    null
+  );
+
+  const handleMarkArrival = useCallback(async () => {
+    if (arrivalLoading || !jobId) return;
+    setArrivalLoading(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        Toast.show({
+          type: "error",
+          text1: "Location Permission Required",
+          text2: "Enable location access to verify you are at the job site.",
+        });
+        return;
+      }
+
+      const loc = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      });
+
+      const response = await markArrival(
+        jobId,
+        loc.coords.latitude,
+        loc.coords.longitude
+      );
+
+      if (response.data?.success) {
+        Toast.show({
+          type: "success",
+          text1: "Arrival Marked",
+          text2:
+            response.data?.message ||
+            "Waiting for employer approval to start work.",
+        });
+        await workerSession.refresh();
+      } else {
+        Toast.show({
+          type: "error",
+          text1: "Arrival Failed",
+          text2: response.data?.message || "Could not mark arrival.",
+        });
+      }
+    } catch (error: any) {
+      Toast.show({
+        type: "error",
+        text1: "Arrival Failed",
+        text2:
+          error?.response?.data?.message ||
+          "Please ensure you are within 500m of the job site.",
+      });
+    } finally {
+      setArrivalLoading(false);
+    }
+  }, [arrivalLoading, jobId, workerSession]);
+
+  const handleApproveArrival = useCallback(
+    async (worker: any) => {
+      if (!jobId || !worker?.id || approvingWorkerId) return;
+      setApprovingWorkerId(worker.id);
+      try {
+        const response = await approveWorkerArrival(jobId, worker.id);
+        if (response.data?.success) {
+          Toast.show({
+            type: "success",
+            text1: "Arrival Approved",
+            text2: `${worker.name} can now start their work timer.`,
+          });
+          await employerDashboard.refresh();
+        } else {
+          Toast.show({
+            type: "error",
+            text1: "Approval Failed",
+            text2: response.data?.message || "Could not approve arrival.",
+          });
+        }
+      } catch (error: any) {
+        Toast.show({
+          type: "error",
+          text1: "Approval Failed",
+          text2:
+            error?.response?.data?.message ||
+            "Could not approve worker arrival.",
+        });
+      } finally {
+        setApprovingWorkerId(null);
+      }
+    },
+    [jobId, approvingWorkerId, employerDashboard]
+  );
+
   // Handle marking worker as no-show
   const handleMarkWorkerNoShow = useCallback(
     (worker: any) => {
-      Alert.alert(
-        "Mark as Absent / No-Show",
-        `Are you sure you want to mark ${worker.name} as absent / no-show? This worker will not participate in this job.`,
-        [
+      showAlert({
+        type: "warning",
+        title: "Mark as Absent / No-Show",
+        message: `Are you sure you want to mark ${worker.name} as absent / no-show? This worker will not participate in this job.`,
+        buttons: [
           { text: "Cancel", style: "cancel" },
           {
             text: "Mark Absent",
@@ -249,10 +376,10 @@ const JobTimerScreen = () => {
               }
             },
           },
-        ]
-      );
+        ],
+      });
     },
-    [jobId, employerDashboard]
+    [jobId, employerDashboard, showAlert]
   );
 
   // Handle complete with confirmation
@@ -324,6 +451,8 @@ const JobTimerScreen = () => {
                 onInitiateJob={employerDashboard.initiateJob}
                 onRateWorker={openRatingModal}
                 onMarkNoShow={handleMarkWorkerNoShow}
+                onApproveArrival={handleApproveArrival}
+                approvingWorkerId={approvingWorkerId}
                 colors={colors}
                 styles={styles}
               />
@@ -352,6 +481,8 @@ const JobTimerScreen = () => {
                 onPause={workerSession.pauseSession}
                 onResume={workerSession.resumeSession}
                 onComplete={handleCompleteWithConfirmation}
+                onMarkArrival={handleMarkArrival}
+                arrivalLoading={arrivalLoading}
                 colors={colors}
                 styles={styles}
               />

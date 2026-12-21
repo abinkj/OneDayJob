@@ -352,9 +352,8 @@ export const useEmployerDashboard = (
           text2: "Worker has been rated successfully",
         });
 
-        // Reset throttle, clear activeJob Redux state, and reload dashboard
+        // Reset throttle and reload dashboard (activeJob is cleared by JobTimerScreen once all completed workers are rated)
         resetActiveJobThrottle();
-        dispatch(clearActiveJob());
 
         await loadDashboard(true);
       } catch (error) {
