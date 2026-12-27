@@ -21,6 +21,7 @@ interface Worker {
   timeSpent: number;
   hasRated?: boolean;
   rating?: number;
+  reviewComment?: string | null;
   arrivalStatus?: string;
   isVerified?: boolean;
 }
@@ -28,6 +29,7 @@ interface Worker {
 interface WorkerCardProps {
   worker: Worker;
   onRate?: (worker: Worker) => void;
+  onViewReview?: (worker: Worker) => void;
   onMarkNoShow?: (worker: Worker) => void;
   onApproveArrival?: (worker: Worker) => void;
   approvingWorkerId?: string | null;
@@ -38,59 +40,52 @@ const WorkerCard: React.FC<WorkerCardProps> = React.memo(
   ({
     worker,
     onRate,
+    onViewReview,
     onMarkNoShow,
     onApproveArrival,
     approvingWorkerId,
     colors,
   }) => {
-    // Debug log to check worker data
-    // console.log(`WorkerCard render for ${worker.name}:`, { ... });
-
     const getStatusConfig = () => {
       switch (worker.status) {
         case "active":
-          return {
-            bg: colors.green + "15", // 15% opacity
-            text: colors.darkGreen || "#2E7D32",
-            label: "Working",
-          };
         case "paused":
           return {
-            bg: colors.lightOrange || "#FFF3E0",
-            text: colors.orange || "#EF6C00",
-            label: "Paused",
+            bg: (colors.darkGreen || "#2E7D32") + "18",
+            text: colors.darkGreen || "#2E7D32",
+            label: "Work in Progress",
           };
         case "completed":
           return {
-            bg: colors.lightBlue || "#E3F2FD",
+            bg: (colors.tabBlue || "#1976D2") + "18",
             text: colors.tabBlue || "#1976D2",
-            label: "Completed",
+            label: worker.hasRated ? "Rated" : "Completed",
           };
         case "no_show":
           return {
             bg: (colors.red || "#DC2626") + "18",
             text: colors.red || "#DC2626",
-            label: "Absent",
+            label: "No-Show",
           };
         default:
           if (worker.arrivalStatus === "verified" || worker.isVerified) {
             return {
               bg: (colors.darkGreen || "#2E7D32") + "18",
               text: colors.darkGreen || "#2E7D32",
-              label: "Verified / Not Started",
+              label: "Arrival Confirmed",
             };
           }
           if (worker.arrivalStatus === "arrived") {
             return {
               bg: (colors.orange || "#D97706") + "18",
               text: colors.orange || "#D97706",
-              label: "Arrived",
+              label: "Waiting Confirmation",
             };
           }
           return {
             bg: colors.border || "#EEEEEE",
             text: colors.grey || "#757575",
-            label: "Waiting for arrival",
+            label: "Waiting Arrival",
           };
       }
     };
@@ -137,18 +132,22 @@ const WorkerCard: React.FC<WorkerCardProps> = React.memo(
           />
 
           <View style={styles.info}>
-            <Text style={[styles.name, { color: colors.black }]}>
+            <Text
+              style={[styles.name, { color: colors.black }]}
+              numberOfLines={2}
+              ellipsizeMode="tail"
+            >
               {worker.name}
-            </Text>
-            <Text style={[styles.email, { color: colors.grey }]}>
-              {worker.email}
             </Text>
           </View>
 
           <View
             style={[styles.statusBadge, { backgroundColor: statusConfig.bg }]}
           >
-            <Text style={[styles.statusText, { color: statusConfig.text }]}>
+            <Text
+              style={[styles.statusText, { color: statusConfig.text }]}
+              numberOfLines={1}
+            >
               {statusConfig.label}
             </Text>
           </View>
@@ -188,12 +187,16 @@ const WorkerCard: React.FC<WorkerCardProps> = React.memo(
             ]}
           >
             {worker.hasRated ? (
-              <View style={styles.ratedContainer}>
+              <TouchableOpacity
+                style={styles.ratedContainer}
+                onPress={() => onViewReview?.(worker)}
+                disabled={!onViewReview}
+              >
                 <Ionicons name="star" size={18} color="#FFD700" />
-                <Text style={[styles.ratedText, { color: colors.grey }]}>
-                  Rated {worker.rating}/5
+                <Text style={[styles.ratedText, { color: colors.black }]}>
+                  Rated {worker.rating}/5 {onViewReview ? "• View Review" : ""}
                 </Text>
-              </View>
+              </TouchableOpacity>
             ) : (
               <TouchableOpacity
                 style={[styles.rateButton, { backgroundColor: colors.primary }]}
@@ -244,7 +247,7 @@ const WorkerCard: React.FC<WorkerCardProps> = React.memo(
                         { color: "#FFFFFF", marginLeft: 6 },
                       ]}
                     >
-                      Approve Arrival
+                      Confirm Arrival
                     </Text>
                   </>
                 )}
@@ -302,34 +305,34 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 12,
+    gap: 8,
   },
   avatar: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    marginRight: 12,
+    marginRight: 4,
     borderWidth: 1,
   },
   info: {
     flex: 1,
+    minWidth: 0,
+    justifyContent: "center",
   },
   name: {
-    fontSize: 16,
+    fontSize: 15.5,
     fontWeight: "700",
-    marginBottom: 4,
-    letterSpacing: 0.3,
-  },
-  email: {
-    fontSize: 12,
-    fontWeight: "500",
+    letterSpacing: 0.2,
   },
   statusBadge: {
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 12,
+    flexShrink: 0,
+    maxWidth: "46%",
   },
   statusText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
     textTransform: "uppercase",
   },

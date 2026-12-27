@@ -11,6 +11,9 @@ export interface ActiveJobState {
   activeWorkerCount: number;
   completedWorkerCount: number;
   totalWorkerCount: number;
+  waitingForArrivalCount: number;
+  waitingForConfirmationCount: number;
+  noShowCount: number;
   lastWorkerCompletion: {
     workerId: string;
     workerName: string;
@@ -38,6 +41,9 @@ export const useActiveJob = () => {
     activeWorkerCount: 0,
     completedWorkerCount: 0,
     totalWorkerCount: 0,
+    waitingForArrivalCount: 0,
+    waitingForConfirmationCount: 0,
+    noShowCount: 0,
     lastWorkerCompletion: null,
     allWorkersCompleted: false,
   });
@@ -71,20 +77,14 @@ export const useActiveJob = () => {
           activeWorkerCount,
           completedWorkerCount,
           totalWorkerCount,
+          waitingForArrivalCount,
+          waitingForConfirmationCount,
+          noShowCount,
           allWorkersCompleted,
           lastWorkerCompletion,
         } = response.data.data;
 
         if (hasActiveJob && job) {
-          console.log("[useActiveJob] Active job found:", {
-            jobId: job._id,
-            name: job.name,
-            role,
-            activeWorkerCount,
-            totalWorkerCount,
-            allWorkersCompleted,
-          });
-
           setActiveJobState({
             job,
             role,
@@ -92,6 +92,9 @@ export const useActiveJob = () => {
             activeWorkerCount: activeWorkerCount ?? 0,
             completedWorkerCount: completedWorkerCount ?? 0,
             totalWorkerCount: totalWorkerCount ?? 0,
+            waitingForArrivalCount: waitingForArrivalCount ?? 0,
+            waitingForConfirmationCount: waitingForConfirmationCount ?? 0,
+            noShowCount: noShowCount ?? 0,
             allWorkersCompleted: Boolean(allWorkersCompleted),
             lastWorkerCompletion: lastWorkerCompletion ?? null,
           });
@@ -103,6 +106,9 @@ export const useActiveJob = () => {
             activeWorkerCount: 0,
             completedWorkerCount: 0,
             totalWorkerCount: 0,
+            waitingForArrivalCount: 0,
+            waitingForConfirmationCount: 0,
+            noShowCount: 0,
             allWorkersCompleted: false,
             lastWorkerCompletion: null,
           });
@@ -146,6 +152,7 @@ export const useActiveJob = () => {
     socketService.on("job_updated", handleUpdate);
     socketService.on("session_completed" as any, handleUpdate);
     socketService.on("session_status_updated", handleUpdate);
+    socketService.on("worker-arrived" as any, handleUpdate);
     socketService.on("worker-arrival-approved", handleUpdate);
     socketService.on("arrival-approved", handleUpdate);
     socketService.on("worker-marked-no-show", handleUpdate);
@@ -155,6 +162,7 @@ export const useActiveJob = () => {
       socketService.off("job_updated", handleUpdate);
       socketService.off("session_completed" as any, handleUpdate);
       socketService.off("session_status_updated", handleUpdate);
+      socketService.off("worker-arrived" as any, handleUpdate);
       socketService.off("worker-arrival-approved", handleUpdate);
       socketService.off("arrival-approved", handleUpdate);
       socketService.off("worker-marked-no-show", handleUpdate);

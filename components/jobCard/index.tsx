@@ -354,7 +354,7 @@ const JobCard = ({
                   {isPermanent ? "View Role Details" : "View Details"}
                 </Text>
               ) : isInProgress && !isPermanent ? (
-                <Text style={styles.buttonText}>Start Timer</Text>
+                <Text style={styles.buttonText}>Manage Workers</Text>
               ) : (
                 <Text style={styles.buttonText}>
                   {isInProgress

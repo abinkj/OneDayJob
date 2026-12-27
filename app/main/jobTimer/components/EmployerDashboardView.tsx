@@ -24,8 +24,11 @@ interface EmployerDashboardViewProps {
   lastRefreshTime: number | null;
   onInitiateJob: () => void;
   onRateWorker: (worker: any) => void;
+  onRateAllWorkers?: () => void;
+  onViewReview?: (worker: any) => void;
   onMarkNoShow?: (worker: any) => void;
   onApproveArrival?: (worker: any) => void;
+  onOpenGuide?: () => void;
   approvingWorkerId?: string | null;
   colors: any;
   styles: any; // Parent styles
@@ -37,8 +40,11 @@ const EmployerDashboardView: React.FC<EmployerDashboardViewProps> = ({
   lastRefreshTime,
   onInitiateJob,
   onRateWorker,
+  onRateAllWorkers,
+  onViewReview,
   onMarkNoShow,
   onApproveArrival,
+  onOpenGuide,
   approvingWorkerId,
   colors,
   styles,
@@ -87,44 +93,83 @@ const EmployerDashboardView: React.FC<EmployerDashboardViewProps> = ({
           <Text style={styles.statsTitle}>Job Summary</Text>
 
           <View style={styles.statsRow}>
-            <Text style={styles.statsLabel}>Total Workers:</Text>
+            <Text style={styles.statsLabel}>Total Vacancies:</Text>
+            <Text style={styles.statsValue}>
+              {summary.totalVacancies ?? summary.totalWorkers}
+            </Text>
+          </View>
+
+          <View style={styles.statsRow}>
+            <Text style={styles.statsLabel}>Accepted Workers:</Text>
             <Text style={styles.statsValue}>{summary.totalWorkers}</Text>
           </View>
 
           <View style={styles.statsRow}>
-            <Text style={styles.statsLabel}>Active Workers:</Text>
-            <Text style={[styles.statsValue, { color: colors.darkGreen }]}>
-              {summary.activeWorkers}
+            <Text style={styles.statsLabel}>Waiting for Arrival:</Text>
+            <Text style={styles.statsValue}>
+              {summary.waitingForArrivalCount ?? summary.notStartedWorkers}
             </Text>
           </View>
 
           <View style={styles.statsRow}>
-            <Text style={styles.statsLabel}>Paused Workers:</Text>
+            <Text style={styles.statsLabel}>Waiting for Confirmation:</Text>
             <Text style={[styles.statsValue, { color: colors.orange }]}>
-              {summary.pausedWorkers}
+              {summary.waitingForConfirmationCount ?? 0}
             </Text>
           </View>
 
           <View style={styles.statsRow}>
-            <Text style={styles.statsLabel}>Completed Workers:</Text>
+            <Text style={styles.statsLabel}>Work in Progress:</Text>
+            <Text style={[styles.statsValue, { color: colors.darkGreen }]}>
+              {(summary.activeWorkers || 0) + (summary.pausedWorkers || 0)}
+            </Text>
+          </View>
+
+          <View style={styles.statsRow}>
+            <Text style={styles.statsLabel}>Completed:</Text>
             <Text style={[styles.statsValue, { color: colors.tabBlue }]}>
               {summary.completedWorkers}
             </Text>
           </View>
 
           <View style={styles.statsRow}>
-            <Text style={styles.statsLabel}>Total Time Spent:</Text>
-            <Text style={styles.statsValue}>
-              {formatDuration(summary.totalTimeSpent || 0)}
+            <Text style={styles.statsLabel}>No-Show:</Text>
+            <Text style={[styles.statsValue, { color: colors.red }]}>
+              {summary.noShowCount ?? summary.totalNoShowWorkers ?? 0}
             </Text>
           </View>
 
-          <View style={styles.statsRow}>
-            <Text style={styles.statsLabel}>Average Time:</Text>
-            <Text style={styles.statsValue}>
-              {formatDuration(summary.averageTimePerWorker || 0)}
-            </Text>
-          </View>
+          {(summary.pendingRatingCount ?? 0) > 0 && (
+            <View style={styles.statsRow}>
+              <Text style={styles.statsLabel}>Pending Ratings:</Text>
+              <Text style={[styles.statsValue, { color: colors.primary }]}>
+                {summary.pendingRatingCount}
+              </Text>
+            </View>
+          )}
+
+          {(summary.pendingRatingCount ?? 0) > 1 && onRateAllWorkers && (
+            <TouchableOpacity
+              style={{
+                marginTop: 12,
+                backgroundColor: colors.primary,
+                paddingVertical: 12,
+                paddingHorizontal: 16,
+                borderRadius: 10,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
+              }}
+              onPress={onRateAllWorkers}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="star-outline" size={18} color="#FFFFFF" />
+              <Text style={{ color: "#FFFFFF", fontSize: 14.5, fontWeight: "700" }}>
+                Rate All Workers ({summary.pendingRatingCount})
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
 
@@ -159,6 +204,7 @@ const EmployerDashboardView: React.FC<EmployerDashboardViewProps> = ({
               <WorkerCard
                 worker={item}
                 onRate={onRateWorker}
+                onViewReview={onViewReview}
                 onMarkNoShow={onMarkNoShow}
                 onApproveArrival={onApproveArrival}
                 approvingWorkerId={approvingWorkerId}
@@ -175,31 +221,41 @@ const EmployerDashboardView: React.FC<EmployerDashboardViewProps> = ({
 
       {/* Instructions */}
       <View style={styles.instructionsCard}>
-        <Text style={styles.instructionsTitle}>Employer Instructions</Text>
-        {!summary ? (
-          <>
-            <Text style={styles.instructionsText}>
-              • No manual initiation required! Wait for workers to mark arrival.
+        <Text style={styles.instructionsTitle}>How it works</Text>
+        <Text style={styles.instructionsText}>
+          • Confirm each worker's arrival individually when they reach the site.
+        </Text>
+        <Text style={styles.instructionsText}>
+          • Work begins automatically as soon as you confirm their arrival.
+        </Text>
+        <Text style={styles.instructionsText}>
+          • Rate each worker individually after they mark their work completed.
+        </Text>
+        {onOpenGuide && (
+          <TouchableOpacity
+            onPress={onOpenGuide}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              marginTop: 10,
+              gap: 6,
+            }}
+          >
+            <Ionicons
+              name="help-circle-outline"
+              size={18}
+              color={colors.primary}
+            />
+            <Text
+              style={{
+                fontSize: 13.5,
+                fontWeight: "600",
+                color: colors.primary,
+              }}
+            >
+              View step-by-step job guide
             </Text>
-            <Text style={styles.instructionsText}>
-              • Once workers arrive, tap Approve Arrival on their card below.
-            </Text>
-            <Text style={styles.instructionsText}>
-              • After verification, workers can start their timers immediately.
-            </Text>
-          </>
-        ) : (
-          <>
-            <Text style={styles.instructionsText}>
-              • View all workers' current total worked time below.
-            </Text>
-            <Text style={styles.instructionsText}>
-              • Green dots indicate they are currently working.
-            </Text>
-            <Text style={styles.instructionsText}>
-              • You can rate and review workers after they complete the job.
-            </Text>
-          </>
+          </TouchableOpacity>
         )}
       </View>
     </>

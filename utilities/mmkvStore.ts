@@ -223,6 +223,78 @@ export const getCachedLocation = async (): Promise<any | null> => {
   }
 };
 
+// ─── Job Lifecycle Instructional Guide Preferences ───────────────────────────
+
+const buildJobGuideKey = (
+  userId: string,
+  role: "worker" | "employer",
+  jobType: "one_day" | "permanent"
+): string => `job_guide_dismissed:${userId}:${role}:${jobType}`;
+
+export const getJobGuideDismissed = async (
+  userId: string | undefined | null,
+  role: "worker" | "employer",
+  jobType: "one_day" | "permanent" = "one_day"
+): Promise<boolean> => {
+  if (!userId) return false;
+  try {
+    await initializeStorage();
+    return getStorage().getBoolean(buildJobGuideKey(userId, role, jobType)) === true;
+  } catch (error) {
+    console.error("Failed to read job guide preference:", error);
+    return false;
+  }
+};
+
+export const setJobGuideDismissed = async (
+  userId: string | undefined | null,
+  role: "worker" | "employer",
+  jobType: "one_day" | "permanent" = "one_day",
+  dismissed: boolean = true
+): Promise<void> => {
+  if (!userId) return;
+  try {
+    await initializeStorage();
+    const key = buildJobGuideKey(userId, role, jobType);
+    if (dismissed) {
+      getStorage().set(key, true);
+    } else {
+      getStorage().remove(key);
+    }
+  } catch (error) {
+    console.error("Failed to save job guide preference:", error);
+  }
+};
+
+export const getCompletedRatingDismissed = async (
+  userId: string | undefined | null,
+  jobId: string | undefined | null
+): Promise<boolean> => {
+  if (!userId || !jobId) return false;
+  try {
+    await initializeStorage();
+    return (
+      getStorage().getBoolean(`completed_rating_skipped:${userId}:${jobId}`) ===
+      true
+    );
+  } catch {
+    return false;
+  }
+};
+
+export const setCompletedRatingDismissed = async (
+  userId: string | undefined | null,
+  jobId: string | undefined | null
+): Promise<void> => {
+  if (!userId || !jobId) return;
+  try {
+    await initializeStorage();
+    getStorage().set(`completed_rating_skipped:${userId}:${jobId}`, true);
+  } catch {
+    // ignore
+  }
+};
+
 // ─── Direct instance access (advanced use only) ───────────────────────────────
 
 /**

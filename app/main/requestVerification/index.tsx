@@ -144,8 +144,8 @@ const RequestsVerifyTab = ({
         } else {
           Toast.show({
             type: "success",
-            text1: "Worker Approved ✅",
-            text2: `${workerName} can now start working.`,
+            text1: "Arrival Confirmed ✅",
+            text2: `${workerName}'s work session has started.`,
           });
         }
         await fetchWorkers();

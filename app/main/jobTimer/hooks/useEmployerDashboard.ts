@@ -19,11 +19,16 @@ import { clearActiveJob } from "../../../../redux/reducers/jobReducer";
 import { resetActiveJobThrottle } from "../../../../hooks/useActiveJob";
 
 export interface DashboardSummary {
+  totalVacancies?: number;
   totalWorkers: number;
   activeWorkers: number;
   pausedWorkers: number;
   completedWorkers: number;
   notStartedWorkers: number;
+  waitingForArrivalCount?: number;
+  waitingForConfirmationCount?: number;
+  noShowCount?: number;
+  pendingRatingCount?: number;
   totalNoShowWorkers?: number;
   totalTimeSpent: number;
   averageTimePerWorker: number;
@@ -36,9 +41,12 @@ export interface DashboardSummary {
     profilePicture?: string;
     profilePictureUrl?: string;
     status: "active" | "paused" | "completed" | "not_started" | "no_show";
+    arrivalStatus?: string;
+    isVerified?: boolean;
     timeSpent: number;
     hasRated?: boolean;
     rating?: number;
+    reviewComment?: string | null;
   }>;
 }
 
