@@ -744,32 +744,57 @@ export const updateProfile = (id, data) => api.put(`/users/${id}`, data);
 
 // Upload profile picture
 export const uploadProfilePicture = async (imageUri: string) => {
-  try {
+  const attemptUpload = async () => {
     const formData = new FormData();
 
-    // Extract filename from URI
-    const filename = imageUri.split("/").pop() || "profile.jpg";
-    const match = /\.(\w+)$/.exec(filename);
-    const type = match ? `image/${match[1]}` : "image/jpeg";
+    // Extract filename from URI safely (handle content:// URIs without extensions)
+    const rawName = imageUri.split("/").pop() || `profile_${Date.now()}.jpg`;
+    const match = /\.(\w+)$/.exec(rawName);
+    const ext = match ? match[1].toLowerCase() : "jpg";
+    const filename = match ? rawName : `profile_${Date.now()}.jpg`;
+    const mimeMap: Record<string, string> = {
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      png: "image/png",
+      webp: "image/webp",
+      gif: "image/gif",
+      heic: "image/heic",
+      heif: "image/heif",
+    };
+    const type = mimeMap[ext] || "image/jpeg";
 
-    // Append image to FormData
     formData.append("profilePicture", {
       uri: imageUri,
       name: filename,
-      type: type,
+      type,
     } as any);
 
     console.log("Uploading profile picture:", { filename, type });
 
     const response = await api.post("/upload/profile-picture", formData, {
+      timeout: 60000, // 60s timeout for mobile image uploads
       headers: {
         "Content-Type": "multipart/form-data",
       },
+      transformRequest: (data) => data,
     });
 
     console.log("Profile picture upload response:", response.data);
     return response.data;
-  } catch (error) {
+  };
+
+  try {
+    return await attemptUpload();
+  } catch (error: any) {
+    // Retry once on transient network / timeout error
+    const isTransient =
+      error?.code === "ECONNABORTED" ||
+      error?.message?.includes("Network Error") ||
+      error?.message?.includes("timeout");
+    if (isTransient) {
+      console.warn("Retrying profile picture upload after transient error...");
+      return await attemptUpload();
+    }
     console.error("Error uploading profile picture:", error);
     throw error;
   }

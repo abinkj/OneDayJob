@@ -36,7 +36,11 @@ import { restoreSession } from "../../../utilities/authentication";
 import { JobPost } from "../../../types";
 import { useJobPostings } from "../../../hooks/useJobs";
 import { JobCardSkeleton } from "../../../components/Shimmer/Skeletons";
-import { useActiveJob } from "../../../hooks/useActiveJob";
+import {
+  getCompletedRatingDismissed,
+  setCompletedRatingDismissed,
+} from "../../../utilities/mmkvStore";
+import { useActiveJob, resetActiveJobThrottle } from "../../../hooks/useActiveJob";
 import { HomeJobCard } from "../../../components/jobCard/HomeJobCard";
 import LiveJobHeader from "./components/LiveJobHeader";
 import SuccessAnimation from "../../../components/SuccessAnimation";
@@ -63,6 +67,12 @@ type Coordinates = LocationData["coordinates"];
 const HomeScreen = () => {
   const { sendJobUpdateNotification } = useNotifications();
   const activeJobState = useActiveJob();
+
+  useFocusEffect(
+    useCallback(() => {
+      resetActiveJobThrottle();
+    }, [])
+  );
   const [showSuccessAnimation, setShowSuccessAnimation] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [arrivingJobId, setArrivingJobId] = useState<string | null>(null);
@@ -131,6 +141,30 @@ const HomeScreen = () => {
   const userData = useSelector((state: any) => state.authentication.userData);
   const dispatch = useDispatch();
 
+  const [isRatingSkipped, setIsRatingSkipped] = useState(false);
+
+  useEffect(() => {
+    const uid = userData?.id || userData?._id;
+    const jid = activeJobState.job?._id;
+    if (activeJobState.allWorkersCompleted && uid && jid) {
+      getCompletedRatingDismissed(uid, jid).then(setIsRatingSkipped);
+    } else {
+      setIsRatingSkipped(false);
+    }
+  }, [
+    activeJobState.allWorkersCompleted,
+    activeJobState.job?._id,
+    userData?.id,
+    userData?._id,
+  ]);
+
+  const handleSkipCompletedRating = useCallback(async () => {
+    const uid = userData?.id || userData?._id;
+    const jid = activeJobState.job?._id;
+    setIsRatingSkipped(true);
+    await setCompletedRatingDismissed(uid, jid);
+  }, [userData?.id, userData?._id, activeJobState.job?._id]);
+
   const { unreadCount } = useNotifications();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -185,9 +219,9 @@ const HomeScreen = () => {
     const a =
       Math.sin(dLat / 2) * Math.sin(dLat / 2) +
       Math.cos((lat1 * Math.PI) / 180) *
-        Math.cos((lat2 * Math.PI) / 180) *
-        Math.sin(dLon / 2) *
-        Math.sin(dLon / 2);
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return Math.round(R * c * 10) / 10;
   };
@@ -404,7 +438,7 @@ const HomeScreen = () => {
   const jobs = useMemo(() => {
     if (!data?.pages) return [];
     const allFetchedJobs = data.pages.flatMap((page) => page.jobs);
-    
+
     // Deduplicate jobs based on _id to prevent FlatList duplicate key errors
     const uniqueJobsMap = new Map();
     allFetchedJobs.forEach((job: any) => {
@@ -413,7 +447,7 @@ const HomeScreen = () => {
         uniqueJobsMap.set(jobId, job);
       }
     });
-    
+
     return Array.from(uniqueJobsMap.values()) as JobPost[];
   }, [data]);
 
@@ -958,11 +992,20 @@ const HomeScreen = () => {
   const renderListHeader = useCallback(
     () => (
       <>
-        {activeJobState.job ? (
+        {activeJobState.job &&
+          !(activeJobState.allWorkersCompleted && isRatingSkipped) ? (
           <LiveJobHeader
             job={activeJobState.job}
             activeWorkerCount={activeJobState.activeWorkerCount}
             totalWorkerCount={activeJobState.totalWorkerCount}
+            completedWorkerCount={activeJobState.completedWorkerCount}
+            waitingForArrivalCount={activeJobState.waitingForArrivalCount}
+            waitingForConfirmationCount={
+              activeJobState.waitingForConfirmationCount
+            }
+            allWorkersCompleted={activeJobState.allWorkersCompleted}
+            role={activeJobState.role}
+            onSkipRating={handleSkipCompletedRating}
           />
         ) : (
           <View style={styles.header}>

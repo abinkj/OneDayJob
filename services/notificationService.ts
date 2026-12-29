@@ -9,11 +9,11 @@ import Toast from "react-native-toast-message";
 export interface NotificationData {
   id?: string;
   type:
-    | "verification_code"
-    | "job_update"
-    | "application_status"
-    | "message"
-    | "system";
+  | "verification_code"
+  | "job_update"
+  | "application_status"
+  | "message"
+  | "system";
   title: string;
   body: string;
   data?: any;
@@ -45,6 +45,41 @@ class NotificationService {
   private notificationListener: any = null;
   private responseListener: any = null;
 
+  private pendingNavigation: { screen: string; params?: any } | null = null;
+  private isNavigationReady = false;
+  private lastHandledNavKey: string | null = null;
+  private lastHandledNavAt = 0;
+
+  public setNavigationReady(ready: boolean): void {
+    this.isNavigationReady = ready;
+    if (ready && this.pendingNavigation) {
+      const pending = this.pendingNavigation;
+      this.pendingNavigation = null;
+      setTimeout(() => {
+        DeviceEventEmitter.emit("navigate_from_notification", pending);
+      }, 50);
+    }
+  }
+
+  private emitOrQueueNavigation(screen: string, params?: any): void {
+    const key = `${screen}:${params?.jobId || params?.conversationId || ""}:${params?.workerId || ""}`;
+    const now = Date.now();
+    if (
+      this.lastHandledNavKey === key &&
+      now - this.lastHandledNavAt < 2000
+    ) {
+      return;
+    }
+    this.lastHandledNavKey = key;
+    this.lastHandledNavAt = now;
+
+    if (this.isNavigationReady) {
+      DeviceEventEmitter.emit("navigate_from_notification", { screen, params });
+    } else {
+      this.pendingNavigation = { screen, params };
+    }
+  }
+
   // Initialize the notification service
   async initialize(): Promise<boolean> {
     try {
@@ -53,6 +88,13 @@ class NotificationService {
 
       // Set up notification listeners
       this.setupNotificationListeners();
+
+      // Handle notification that launched the app from a terminated state
+      const lastResponse =
+        await Notifications.getLastNotificationResponseAsync();
+      if (lastResponse) {
+        this.handleNotificationResponse(lastResponse);
+      }
 
       return true;
     } catch (error) {
@@ -121,6 +163,13 @@ class NotificationService {
 
   // Set up notification listeners
   private setupNotificationListeners(): void {
+    if (this.notificationListener) {
+      this.notificationListener.remove();
+    }
+    if (this.responseListener) {
+      this.responseListener.remove();
+    }
+
     // Listener for notifications received while app is running
     this.notificationListener = Notifications.addNotificationReceivedListener(
       (notification) => {
@@ -208,13 +257,10 @@ class NotificationService {
         notificationData.jobId,
         notificationData.data.workerId
       );
-      DeviceEventEmitter.emit("navigate_from_notification", {
-        screen: "RequestVerification",
-        params: {
-          jobId: notificationData.jobId,
-          workerId: notificationData.data.workerId,
-          initialTab: "verify",
-        },
+      this.emitOrQueueNavigation("RequestVerification", {
+        jobId: notificationData.jobId,
+        workerId: notificationData.data.workerId,
+        initialTab: "verify",
       });
       return;
     }
@@ -224,13 +270,10 @@ class NotificationService {
         "🔗 Deep-linking to Completion Review:",
         notificationData.jobId
       );
-      DeviceEventEmitter.emit("navigate_from_notification", {
-        screen: "JobTimer",
-        params: {
-          jobId: notificationData.jobId,
-          jobName: notificationData.data?.jobName || "Job Summary",
-          isEmployer: true,
-        },
+      this.emitOrQueueNavigation("JobTimer", {
+        jobId: notificationData.jobId,
+        jobName: notificationData.data?.jobName || "Job Summary",
+        isEmployer: true,
       });
       return;
     }
@@ -240,13 +283,10 @@ class NotificationService {
         "🔗 Deep-linking to Job Timer:",
         notificationData.jobId
       );
-      DeviceEventEmitter.emit("navigate_from_notification", {
-        screen: "JobTimer",
-        params: {
-          jobId: notificationData.jobId,
-          jobName: notificationData.data?.jobName || "Job Timer",
-          isEmployer: false,
-        },
+      this.emitOrQueueNavigation("JobTimer", {
+        jobId: notificationData.jobId,
+        jobName: notificationData.data?.jobName || "Job Timer",
+        isEmployer: false,
       });
       return;
     }
@@ -255,9 +295,8 @@ class NotificationService {
       notificationData.data?.type === "job_published" &&
       notificationData.jobId
     ) {
-      DeviceEventEmitter.emit("navigate_from_notification", {
-        screen: "JobDetails",
-        params: { jobId: notificationData.jobId },
+      this.emitOrQueueNavigation("JobDetails", {
+        jobId: notificationData.jobId,
       });
       return;
     }
@@ -265,32 +304,27 @@ class NotificationService {
     switch (notificationData.type) {
       case "verification_code":
         if (notificationData.jobId) {
-          DeviceEventEmitter.emit("navigate_from_notification", {
-            screen: "RequestVerification",
-            params: { jobId: notificationData.jobId },
+          this.emitOrQueueNavigation("RequestVerification", {
+            jobId: notificationData.jobId,
           });
         }
         break;
       case "job_update":
       case "application_status":
         if (notificationData.jobId) {
-          DeviceEventEmitter.emit("navigate_from_notification", {
-            screen: "JobDetails",
-            params: { jobId: notificationData.jobId },
+          this.emitOrQueueNavigation("JobDetails", {
+            jobId: notificationData.jobId,
           });
         }
         break;
       case "message":
         if (notificationData.data?.conversationId) {
-          DeviceEventEmitter.emit("navigate_from_notification", {
-            screen: "ChatScreen",
-            params: {
-              conversationId: notificationData.data.conversationId,
-              participant: {
-                id: notificationData.data.senderId || notificationData.userId,
-                name: notificationData.data.senderName || "User",
-                avatar: notificationData.data.senderAvatar,
-              },
+          this.emitOrQueueNavigation("ChatScreen", {
+            conversationId: notificationData.data.conversationId,
+            participant: {
+              id: notificationData.data.senderId || notificationData.userId,
+              name: notificationData.data.senderName || "User",
+              avatar: notificationData.data.senderAvatar,
             },
           });
         }

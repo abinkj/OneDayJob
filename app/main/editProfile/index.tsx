@@ -18,7 +18,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "../../../redux/store";
 import { updateUser } from "../../../redux/reducers/authReducers";
 import Toast from "react-native-toast-message";
-import { validateName } from "../../../utilities/formValidation";
+import { validateName, validateEmail } from "../../../utilities/formValidation";
 import { useAlert } from "../../../components/CustomAlert/AlertProvider";
 import { captureProfileSelfie } from "../../../utilities/profileCamera";
 
@@ -36,6 +36,7 @@ const EditProfile: React.FC = () => {
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
   const [location, setLocation] = useState("");
   const [profileImage, setProfileImage] = useState<string | { uri: string }>(
     Images.profile.profileImage as unknown as string
@@ -50,6 +51,7 @@ const EditProfile: React.FC = () => {
 
     setFirstName(userData.firstName || "");
     setLastName(userData.lastName || "");
+    setEmail(userData.email || "");
     setLocation(
       (userData.locationText || userData.location?.address || "") as string
     );
@@ -73,11 +75,12 @@ const EditProfile: React.FC = () => {
     return (
       userData.firstName !== firstName.trim() ||
       userData.lastName !== lastName.trim() ||
+      (userData.email || "") !== email.trim().toLowerCase() ||
       (userData.locationText || userData.location?.address || "") !==
         location.trim() ||
       !!isNewImage
     );
-  }, [userData, firstName, lastName, location, profileImage]);
+  }, [userData, firstName, lastName, email, location, profileImage]);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener("beforeRemove", (e: any) => {
@@ -134,6 +137,16 @@ const EditProfile: React.FC = () => {
         type: "error",
         text1: "Validation Error",
         text2: lastNameValidation.nameError,
+      });
+      return false;
+    }
+
+    const emailValidation = validateEmail(email.trim());
+    if (!emailValidation.status) {
+      Toast.show({
+        type: "error",
+        text1: "Validation Error",
+        text2: emailValidation.emailError || "Please enter a valid email address",
       });
       return false;
     }
@@ -203,6 +216,7 @@ const EditProfile: React.FC = () => {
         ...userData!,
         firstName: firstName.trim(),
         lastName: lastName.trim(),
+        email: email.trim().toLowerCase(),
         location: {
           ...(typeof userData?.location === "object" ? userData.location : {}),
           address: location.trim(),
@@ -319,6 +333,20 @@ const EditProfile: React.FC = () => {
           autoCorrect={false}
           spellCheck={false}
           textContentType="name"
+        />
+
+        {/* Email Address */}
+        <LabeledInput
+          title="Email Address"
+          value={email}
+          onChangeText={setEmail}
+          placeholder="Enter your email address"
+          editable={!isSaving}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          spellCheck={false}
+          textContentType="emailAddress"
         />
       </ScrollView>
 

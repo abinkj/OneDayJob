@@ -31,6 +31,12 @@ interface LiveJobHeaderProps {
   job: JobPost;
   activeWorkerCount: number;
   totalWorkerCount: number;
+  completedWorkerCount?: number;
+  waitingForArrivalCount?: number;
+  waitingForConfirmationCount?: number;
+  allWorkersCompleted?: boolean;
+  role?: "employer" | "worker" | null;
+  onSkipRating?: () => void;
 }
 
 const { width } = Dimensions.get("window");
@@ -39,6 +45,12 @@ const LiveJobHeader: React.FC<LiveJobHeaderProps> = ({
   job,
   activeWorkerCount,
   totalWorkerCount,
+  completedWorkerCount = 0,
+  waitingForArrivalCount = 0,
+  waitingForConfirmationCount = 0,
+  allWorkersCompleted = false,
+  role,
+  onSkipRating,
 }) => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
@@ -102,24 +114,45 @@ const LiveJobHeader: React.FC<LiveJobHeaderProps> = ({
     };
   });
 
-  const handlePress = () => {
-    const isEmployer = isJobOwner(job, userId);
+  const isEmployerUser = role === "employer" || isJobOwner(job, userId);
 
-    if (
-      isEmployer &&
-      (job.jobStatus === "open" || job.jobStatus === "filled")
-    ) {
-      navigation.navigate("RequestVerification", {
-        jobId: job._id,
-        jobName: job.name,
-      });
-    } else {
-      navigation.navigate("JobTimer", {
-        jobId: job._id,
-        jobName: job.name,
-        isEmployer: isEmployer,
-      });
+  const handlePress = () => {
+    navigation.navigate("JobTimer", {
+      jobId: job._id,
+      jobName: job.name,
+      isEmployer: isEmployerUser,
+    });
+  };
+
+  const getBadgeLabel = () => {
+    if (allWorkersCompleted) return "JOB COMPLETED";
+    if (isEmployerUser && waitingForConfirmationCount > 0) return "ARRIVAL PENDING";
+    if (isEmployerUser && waitingForArrivalCount > 0 && activeWorkerCount === 0) return "JOB DAY";
+    return "ACTIVE JOB";
+  };
+
+  const getCounterLabel = () => {
+    if (allWorkersCompleted) return `${completedWorkerCount}/${totalWorkerCount} Completed`;
+    if (isEmployerUser && waitingForConfirmationCount > 0) {
+      return `${waitingForConfirmationCount} Waiting Confirm`;
     }
+    if (isEmployerUser && waitingForArrivalCount > 0 && activeWorkerCount === 0) {
+      return `${waitingForArrivalCount} Waiting Arrival`;
+    }
+    return `${activeWorkerCount}/${totalWorkerCount} Working`;
+  };
+
+  const getSubtitleLabel = () => {
+    if (allWorkersCompleted) return "Job completed! Rate your workers or skip.";
+    if (isEmployerUser && waitingForConfirmationCount > 0) {
+      return "Worker reached site • Tap to confirm arrival";
+    }
+    if (isEmployerUser && waitingForArrivalCount > 0 && activeWorkerCount === 0) {
+      return "Scheduled today • Tap to view worker arrivals";
+    }
+    return isEmployerUser
+      ? "Tap to manage workers & arrivals"
+      : "Tap to view status & complete work";
   };
 
   return (
@@ -160,7 +193,7 @@ const LiveJobHeader: React.FC<LiveJobHeaderProps> = ({
               <Animated.View
                 style={[styles.liveDot, liveDotAnimatedStyle]}
               />
-              <Text style={styles.liveText}>LIVE JOB</Text>
+              <Text style={styles.liveText}>{getBadgeLabel()}</Text>
             </View>
             {totalWorkerCount > 0 && (
               <View style={styles.counterContainer}>
@@ -169,9 +202,7 @@ const LiveJobHeader: React.FC<LiveJobHeaderProps> = ({
                   size={14}
                   color="rgba(255,255,255,0.9)"
                 />
-                <Text style={styles.counterText}>
-                  {activeWorkerCount}/{totalWorkerCount} Active
-                </Text>
+                <Text style={styles.counterText}>{getCounterLabel()}</Text>
               </View>
             )}
           </View>
@@ -181,13 +212,75 @@ const LiveJobHeader: React.FC<LiveJobHeaderProps> = ({
               {job.name}
             </Text>
             <View style={styles.actionRow}>
-              <Text style={styles.tapText}>Tap to manage live details</Text>
-              <Ionicons
-                name="arrow-forward-circle"
-                size={16}
-                color="rgba(255,255,255,0.9)"
-              />
+              <Text style={[styles.tapText, { flex: 1 }]} numberOfLines={1}>
+                {getSubtitleLabel()}
+              </Text>
+              {!allWorkersCompleted && (
+                <Ionicons
+                  name="arrow-forward-circle"
+                  size={16}
+                  color="rgba(255,255,255,0.9)"
+                />
+              )}
             </View>
+
+            {allWorkersCompleted && isEmployerUser && (
+              <View
+                style={{
+                  flexDirection: "row",
+                  gap: 10,
+                  marginTop: 12,
+                }}
+              >
+                <TouchableOpacity
+                  onPress={handlePress}
+                  activeOpacity={0.85}
+                  style={{
+                    flex: 1,
+                    backgroundColor: "#FFFFFF",
+                    paddingVertical: 9,
+                    borderRadius: 10,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: "#4F46E5",
+                      fontSize: 13,
+                      fontWeight: "700",
+                    }}
+                  >
+                    Rate Workers
+                  </Text>
+                </TouchableOpacity>
+
+                {onSkipRating && (
+                  <TouchableOpacity
+                    onPress={onSkipRating}
+                    activeOpacity={0.85}
+                    style={{
+                      paddingHorizontal: 18,
+                      backgroundColor: "rgba(255,255,255,0.2)",
+                      paddingVertical: 9,
+                      borderRadius: 10,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: "#FFFFFF",
+                        fontSize: 13,
+                        fontWeight: "600",
+                      }}
+                    >
+                      Skip
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
           </View>
         </View>
       </LinearGradient>

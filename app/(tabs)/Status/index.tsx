@@ -251,7 +251,17 @@ const MyPostTab = () => {
     <JobCard
       key={item._id}
       data={item}
-      onPress={() => handleNext(item._id)}
+      onPress={() => {
+        if (item.jobStatus === "in_progress" && item.jobType !== "permanent") {
+          navigation.navigate("JobTimer", {
+            jobId: item._id,
+            jobName: item.name,
+            isEmployer: true,
+          });
+        } else {
+          handleNext(item._id);
+        }
+      }}
       onDelete={() => handleDelete(item._id)}
       onSummary={() => handleSummary(item._id, item.name)}
       onRepost={(job: any) => handleRepost(job)}

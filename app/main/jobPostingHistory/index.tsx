@@ -215,7 +215,7 @@ const JobPostingHistory = () => {
           refetch();
         }}
         onEditFullDetails={(jobData) => {
-          navigation.navigate("(tabs)", {
+          navigation.navigate("MainHome", {
             screen: "PostJob",
             params: { editJob: jobData },
           });

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   View,
   Text,
@@ -41,6 +41,11 @@ import * as Location from "expo-location";
 import CustomButton from "../../../components/CustomButton";
 import RepostJobModal from "../../../components/RepostJobModal";
 import WorkerVerificationFeeModal from "../../../components/WorkerVerificationFeeModal";
+import JobLifecycleGuideModal from "../../../components/JobLifecycleGuideModal";
+import {
+  getJobGuideDismissed,
+  setJobGuideDismissed,
+} from "../../../utilities/mmkvStore";
 import { completeAadhaarVerification, completeVerificationFee, completeBackgroundCheck } from "../../../redux/reducers/authReducers";
 import { getAadhaarStatus } from "../../../services/api/aadhaarApi";
 import { CustomAlertManager } from "../../../components/CustomAlert/AlertProvider";
@@ -57,6 +62,8 @@ import {
   format24to12h,
   normalizeLocationCoordinates,
   canEditJob,
+  isJobToday,
+  formatJobDate,
 } from "../../../utilities/jobUtils";
 import { useQueryClient } from "@tanstack/react-query";
 import { setActiveJob } from "../../../redux/reducers/jobReducer";
@@ -90,6 +97,8 @@ const JobDetails = () => {
   const [arrivalLoading, setArrivalLoading] = useState(false);
   const [showRepostModal, setShowRepostModal] = useState(false);
   const [showVerificationFeeModal, setShowVerificationFeeModal] = useState(false);
+  const [showGuideModal, setShowGuideModal] = useState(false);
+  const hasCheckedGuideRef = useRef(false);
   const [currentLocationAddress, setCurrentLocationAddress] = useState<string>(
     "Getting location..."
   );
@@ -98,6 +107,23 @@ const JobDetails = () => {
   const isEmployer = isJobOwner(job, userData?.id || userData?._id);
   const isAccepted = isAssignedWorker(job, userData?.id || userData?._id);
   const isPhoneUnlocked = isEmployer || isAccepted;
+  const currentUserId = userData?.id || userData?._id;
+  const guideJobType: "one_day" | "permanent" =
+    job?.jobType === "permanent" ? "permanent" : "one_day";
+
+  useEffect(() => {
+    if (!job || !isAccepted || !currentUserId || hasCheckedGuideRef.current) {
+      return;
+    }
+    hasCheckedGuideRef.current = true;
+    getJobGuideDismissed(currentUserId, "worker", guideJobType).then(
+      (dismissed) => {
+        if (!dismissed) {
+          setShowGuideModal(true);
+        }
+      }
+    );
+  }, [job, isAccepted, currentUserId, guideJobType]);
 
   const isEditable = useMemo(() => {
     if (!job || !isEmployer) return false;
@@ -117,7 +143,7 @@ const JobDetails = () => {
       );
       return;
     }
-    navigation.navigate("(tabs)", {
+    navigation.navigate("MainHome", {
       screen: "PostJob",
       params: { editJob: job, isEditMode: true },
     });
@@ -205,12 +231,33 @@ const JobDetails = () => {
       }
     };
 
+    const handleJobUpdated = async (data: any) => {
+      if (!data || data.jobId === jobId || data.id === jobId) {
+        try {
+          const response = await getJobPosting(jobId);
+          if (response.data?.success && response.data?.data) {
+            setJob(response.data.data);
+          }
+          if (data?.status === "cancelled") {
+            Toast.show({
+              type: "info",
+              text1: "Job Cancelled",
+              text2: "This job has been cancelled by the employer.",
+            });
+          }
+        } catch {
+          // Ignore refresh failure on socket event
+        }
+      }
+    };
+
     socketService.on("verification-status-updated", handleVerificationStatusUpdated);
     socketService.on("worker-arrival-approved", handleVerificationStatusUpdated);
     socketService.on("arrival-approved", handleVerificationStatusUpdated);
     socketService.on("worker-marked-no-show", handleVerificationStatusUpdated);
     socketService.on("worker-late-arrival-allowed", handleVerificationStatusUpdated);
     socketService.on("session_status_updated", handleVerificationStatusUpdated);
+    socketService.on("job_updated", handleJobUpdated);
 
     return () => {
       socketService.off("verification-status-updated", handleVerificationStatusUpdated);
@@ -219,6 +266,7 @@ const JobDetails = () => {
       socketService.off("worker-marked-no-show", handleVerificationStatusUpdated);
       socketService.off("worker-late-arrival-allowed", handleVerificationStatusUpdated);
       socketService.off("session_status_updated", handleVerificationStatusUpdated);
+      socketService.off("job_updated", handleJobUpdated);
     };
   }, [jobId, isEmployer]);
 
@@ -413,6 +461,15 @@ const JobDetails = () => {
           text2: "Please complete your Aadhaar verification to apply for jobs",
         });
         navigation.navigate("AadhaarVerification", {
+          onSuccess: () => executeApplyJob(),
+        });
+      } else if (
+        errorMessage.includes("Verification processing fee") ||
+        errorMessage.includes("verification fee")
+      ) {
+        setShowVerificationFeeModal(true);
+      } else if (errorMessage.includes("Background verification")) {
+        navigation.navigate("BackgroundCheck", {
           onSuccess: () => executeApplyJob(),
         });
       } else {
@@ -1124,6 +1181,41 @@ const JobDetails = () => {
                   }
 
                   if (arrivalStatus === "pending") {
+                    const canArriveNow =
+                      job?.jobType === "permanent" ||
+                      job?.jobStatus === "in_progress" ||
+                      isJobToday(job);
+
+                    if (!canArriveNow) {
+                      const scheduledLabel = formatJobDate(
+                        (job as any)?.startDate || job?.onDate || job?.beforeDate
+                      );
+                      return (
+                        <View style={styles.verificationStatusRow}>
+                          <Ionicons
+                            name="calendar-outline"
+                            size={24}
+                            color={colors.primary}
+                          />
+                          <View style={styles.verificationStatusInfo}>
+                            <Text
+                              style={[
+                                styles.verificationStatusText,
+                                { color: colors.primary },
+                              ]}
+                            >
+                              Accepted — Scheduled
+                            </Text>
+                            <Text style={styles.verificationMessageText}>
+                              {scheduledLabel
+                                ? `Scheduled for ${scheduledLabel}. Reached Location will open on the job day.`
+                                : "Reached Location will open on the scheduled job day."}
+                            </Text>
+                          </View>
+                        </View>
+                      );
+                    }
+
                     return (
                       <View style={styles.verificationStatusRow}>
                         <Ionicons
@@ -1159,7 +1251,7 @@ const JobDetails = () => {
                               <ActivityIndicator size="small" color="#fff" />
                             ) : (
                               <Text style={styles.refreshCodeButtonText}>
-                                I Have Reached the Location
+                                Reached Location
                               </Text>
                             )}
                           </TouchableOpacity>
@@ -1275,8 +1367,8 @@ const JobDetails = () => {
                               ) : (
                                 <Text style={styles.refreshCodeButtonText}>
                                   {isWorking || isPaused
-                                    ? "Go to Timer"
-                                    : "Start Work"}
+                                    ? "View Active Job"
+                                    : "View Active Job"}
                                 </Text>
                               )}
                             </TouchableOpacity>
@@ -1491,10 +1583,21 @@ const JobDetails = () => {
           navigation.goBack();
         }}
         onEditFullDetails={(jobData) => {
-          navigation.navigate("(tabs)", {
+          navigation.navigate("MainHome", {
             screen: "PostJob",
             params: { editJob: jobData },
           });
+        }}
+      />
+
+      <JobLifecycleGuideModal
+        visible={showGuideModal}
+        role="worker"
+        jobType={guideJobType}
+        onGotIt={() => setShowGuideModal(false)}
+        onDontShowAgain={async () => {
+          await setJobGuideDismissed(currentUserId, "worker", guideJobType, true);
+          setShowGuideModal(false);
         }}
       />
 
@@ -1508,7 +1611,7 @@ const JobDetails = () => {
         }}
         onViewApplications={() => {
           setShowAppliedModal(false);
-          (navigation as any).navigate("(tabs)", {
+          (navigation as any).navigate("MainHome", {
             screen: "Status",
           });
         }}
