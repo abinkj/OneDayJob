@@ -2,12 +2,12 @@
   "expo": {
     "name": "Zoopol",
     "slug": "zoopol",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "runtimeVersion": "1.0.2",
+    "runtimeVersion": "1.0.3",
     "platforms": [
       "ios",
       "android"

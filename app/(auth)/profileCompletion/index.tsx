@@ -100,19 +100,7 @@ const ProfileCompletion = () => {
       return;
     }
 
-    // 3. Validate Profile Picture (Mandatory)
-    if (!profileImage?.uri) {
-      showAlert({
-        type: "error",
-        title: "Profile Photo Required",
-        message:
-          strings.auth.profileCompletion.profilePicRequired ||
-          "Please take a selfie using your front camera to continue.",
-      });
-      return;
-    }
-
-    // 4. Validate Age (Mandatory 18+)
+    // 3. Validate Age (Mandatory 18+)
     if (!isAgeConfirmed) {
       showAlert({
         type: "error",
@@ -140,40 +128,42 @@ const ProfileCompletion = () => {
 
       let profilePictureUrl = "";
 
-      // Upload if local URI
-      const imageUri = profileImage.uri;
-      if (
-        imageUri.startsWith("file://") ||
-        imageUri.startsWith("content://") ||
-        !imageUri.startsWith("http")
-      ) {
-        Toast.show({
-          type: "info",
-          text1: strings.auth.profileCompletion.uploadingTitle,
-          text2: strings.auth.profileCompletion.uploadingSub,
-        });
+      // Upload if local URI (optional)
+      const imageUri = profileImage?.uri;
+      if (imageUri) {
+        if (
+          imageUri.startsWith("file://") ||
+          imageUri.startsWith("content://") ||
+          !imageUri.startsWith("http")
+        ) {
+          Toast.show({
+            type: "info",
+            text1: strings.auth.profileCompletion.uploadingTitle,
+            text2: strings.auth.profileCompletion.uploadingSub,
+          });
 
-        try {
-          const uploadResponse = await uploadProfilePicture(imageUri);
+          try {
+            const uploadResponse = await uploadProfilePicture(imageUri);
 
-          if (uploadResponse.success && uploadResponse.data?.key) {
-            profilePictureUrl = uploadResponse.data.key;
-          } else {
-            throw new Error("Failed to upload profile picture");
+            if (uploadResponse.success && uploadResponse.data?.key) {
+              profilePictureUrl = uploadResponse.data.key;
+            } else {
+              throw new Error("Failed to upload profile picture");
+            }
+          } catch (uploadError: any) {
+            const detail =
+              uploadError?.response?.data?.message ||
+              uploadError?.message ||
+              "";
+            throw new Error(
+              detail
+                ? `Failed to upload profile picture: ${detail}`
+                : "Failed to upload profile picture. Please try again."
+            );
           }
-        } catch (uploadError: any) {
-          const detail =
-            uploadError?.response?.data?.message ||
-            uploadError?.message ||
-            "";
-          throw new Error(
-            detail
-              ? `Failed to upload profile picture: ${detail}`
-              : "Failed to upload profile picture. Please try again."
-          );
+        } else {
+          profilePictureUrl = imageUri;
         }
-      } else {
-        profilePictureUrl = imageUri;
       }
 
       // Update user profile
@@ -181,7 +171,7 @@ const ProfileCompletion = () => {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         email: email.trim().toLowerCase(),
-        profilePicture: profilePictureUrl,
+        ...(profilePictureUrl ? { profilePicture: profilePictureUrl } : {}),
       });
       console.log("updatededded", JSON.stringify(response, null, 2));
       if (response.success) {
@@ -263,7 +253,7 @@ const ProfileCompletion = () => {
             marginBottom: 16,
           }}
         >
-          📸 Front camera selfie only for identity verification
+          📸 Optional: Front camera selfie for profile photo
         </Text>
 
         <LabeledInput

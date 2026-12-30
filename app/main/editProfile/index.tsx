@@ -151,21 +151,6 @@ const EditProfile: React.FC = () => {
       return false;
     }
 
-    const imageUri =
-      typeof profileImage === "string" ? profileImage : profileImage?.uri;
-    if (
-      !imageUri ||
-      imageUri === (Images.profile.profileImage as unknown as string)
-    ) {
-      Toast.show({
-        type: "error",
-        text1: "Validation Error",
-        text2:
-          "Profile photo is required. Please take a selfie using your front camera.",
-      });
-      return false;
-    }
-
     return true;
   };
 
@@ -176,10 +161,14 @@ const EditProfile: React.FC = () => {
 
     const imageUri =
       typeof profileImage === "string" ? profileImage : profileImage?.uri;
+    const isPlaceholderImage =
+      !imageUri ||
+      imageUri === (Images.profile.profileImage as unknown as string);
     const isNewImage =
-      imageUri?.startsWith("file://") ||
-      imageUri?.startsWith("content://") ||
-      (imageUri && !imageUri.startsWith("http"));
+      !isPlaceholderImage &&
+      (imageUri.startsWith("file://") ||
+        imageUri.startsWith("content://") ||
+        !imageUri.startsWith("http"));
 
     if (!hasUnsavedChanges) {
       Toast.show({
